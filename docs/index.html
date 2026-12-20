@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Change the dates on ten matched FinRL runs and see how model rankings shift. Reproduce the original results, inspect each seed and download your slice.">
+<title>SplitCheck · The FinRL window experiment</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="snapshot.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#163c36"/><path d="M6 23 11 12 16 16 25 7" fill="none" stroke="#abe481" stroke-width="3"/><path d="M6 13 12 19 19 12 25 23" fill="none" stroke="#fff" stroke-width="2"/></svg> SplitCheck</a>
+<div class="nav"><a href="#sweep">All windows</a><a href="#proof">Methods</a><a href="https://github.com/Aarav-Nagar/SplitCheck">Source ↗</a></div></nav></header>
+<main id="top">
+<section class="intro">
+<p class="eyebrow">FinRL / Matched-seed experiment</p>
+<h1>Do the dates change<br>which model wins?</h1>
+<p>Two trading agents use different prediction signals. Keep their training fixed, move the evaluation dates, and compare their risk-adjusted returns across ten matched runs.</p>
+</section>
+<noscript>This interactive audit requires JavaScript. The source data and method are available in the repository.</noscript>
+<section class="panel" aria-label="Compare the two signals">
+<div class="controls">
+<div class="presets" id="presets" role="group" aria-label="Choose evaluation window"></div>
+<button id="download" class="plain" type="button">Download CSV ↓</button>
+</div>
+<div class="layout">
+<div class="chartbox">
+<div class="labelrow"><h2>Growth of $100</h2><span id="period"></span></div>
+<div class="legend"><span class="ann">ANN</span><span class="mps">MPS</span><span class="base">Base FinRL</span></div>
+<div id="chart" tabindex="0" role="group" aria-label="Mean account values. Use left and right arrows to inspect each trading day."><svg id="lines" aria-hidden="true"></svg><div id="tip" hidden></div></div>
+<p class="quiet">Each run starts at $100 on the selected date. Lines average the ten runs for each model.</p>
+<div class="sliders">
+<label>Start <output id="fromText" for="from"></output><input id="from" type="range" min="0" step="1"></label>
+<label>End <output id="toText" for="to"></output><input id="to" type="range" min="21" step="1"></label>
+</div>
+</div>
+<aside aria-live="polite" aria-atomic="true">
+<div class="eyebrow" id="windowType">Original window</div>
+<h2 id="winner"></h2>
+<p id="detail"></p>
+<div class="scores">
+<div><span class="ann">ANN</span><b id="sa"></b></div>
+<div><span class="mps">MPS</span><b id="sm"></b></div>
+<div><span class="base">Base FinRL</span><b id="sb"></b></div>
+</div>
+<p class="quiet">Mean annualized Sharpe ratio across seeds. Higher means more average return per unit of volatility in this window.</p>
+<hr><h3>Which signal led in each seed?</h3>
+<div id="seeds"></div><p class="quiet" id="caution"></p>
+</aside>
+</div>
+<details><summary>See the ten matched runs</summary><div class="table"><table><thead><tr><th>Seed</th><th>Base</th><th>ANN</th><th>MPS</th><th>MPS − ANN</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+</section>
+<section id="sweep" class="section">
+<div><div class="eyebrow">Window sensitivity</div><h2>What if we try every start date?</h2>
+<p>Choose a holding period. Each comparison uses the same seed and dates for both signals. The longer the period, the fewer starting dates fit.</p></div>
+<div class="sweep panel">
+<label for="length">Holding period <output for="length" id="lengthText"></output></label>
+<input id="length" type="range" min="21" max="1256" step="1" value="252">
+<div class="sweepPresets" id="horizons"></div>
+<div class="split" aria-hidden="true"><div id="aBar"></div><div id="bBar"></div></div>
+<div class="labelrow"><b class="ann" id="aShare"></b><b class="mps" id="bShare"></b></div>
+<p id="counts" aria-live="polite"></p>
+<p class="quiet">These windows overlap. Their shares describe this sample and cannot estimate the probability of future performance.</p>
+</div>
+</section>
+<section id="proof" class="proof">
+<p class="eyebrow">Reproducibility</p><h2>How to check the numbers</h2>
+<div class="stats"><div><b>150 / 150</b>published metrics matched</div><div><b>7,644,660</b>paired window comparisons</div><div><b id="speed"></b>local scoring speedup</div></div>
+<div class="columns">
+<div><h3>What changed?</h3><p>The original experiment compared a plain FinRL agent with two versions given an additional signal, from an artificial neural network (ANN) or a matrix product state (MPS). This tool re-scores their saved account values. It does not train agents or replay orders.</p><p>The first return in each slice is zero, following the study. Sharpe uses the mean daily return divided by its sample standard deviation, scaled by √252, with a zero risk-free rate. The headline compares average per-run Sharpes, not the Sharpe of the average curve.</p></div>
+<div><h3>What does the evidence support?</h3><p>The primary MPS minus ANN difference was −0.037. The study’s paired bootstrap interval of −0.113 to +0.045 spans zero. This does not establish a reliable advantage. Other slices are exploratory and share observations.</p><p id="timing"></p><p>The audit checks total return, annualized return, annualized volatility, Sharpe and maximum drawdown. It excludes the trade counter and buy-and-hold reference.</p></div>
+</div>
+<a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">View the original evidence ↗</a>
+</section>
+</main>
+<footer><span>SplitCheck · Educational research</span><span>Built with OpenAI Codex · No investment advice</span></footer>
+</body></html>

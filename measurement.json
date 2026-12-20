@@ -1,0 +1,39 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "cpu": "Intel(R) Core(TM) 7 240H",
+  "node": "v22.19.0",
+  "workers": 5,
+  "pathsVerified": 30,
+  "checks": 150,
+  "worstError": 1.5543122344752192e-15,
+  "pairedWindows": 7644660,
+  "horizons": 1236,
+  "undefinedWindows": 0,
+  "serialMs": [
+    141.566,
+    172.189,
+    143.4,
+    108.848,
+    96.954,
+    98.384,
+    96.798,
+    89.711,
+    83.072
+  ],
+  "parallelMs": [
+    86.503,
+    65.23,
+    54.202,
+    39.827,
+    31.674,
+    33.073,
+    36.001,
+    35.835,
+    27.049
+  ],
+  "medianSerialMs": 98.384,
+  "medianParallelMs": 36.001,
+  "speedup": 2.7328129774172942,
+  "method": "Nine alternating warm trials. Worker messaging and result transfer included. Parsing, pool setup, verification and final aggregation excluded."
+}

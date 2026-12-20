@@ -1,0 +1,17 @@
+{
+  "name": "splitcheck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reproduce and stress-test the evaluation window in a FinRL study",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.mjs",
+    "benchmark": "node benchmark.mjs",
+    "verify": "node --test && node build.mjs --check"
+  }
+}
