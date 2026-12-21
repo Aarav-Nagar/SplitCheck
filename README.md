@@ -38,4 +38,4 @@ The benchmark prints local timing to the terminal. To replace the stored timing 
 
 The original full-period comparison had MPS ahead in three of ten seeds. The [original paired-seed bootstrap interval](data/primary_inference.json) was −0.113 to +0.045 and includes zero. Changing the displayed interval does not refit the agents. Only the original interval has the stated uncertainty estimate. The exploratory sweep reuses the same historical observations and cannot predict future performance.
 
-Aarav Nagar's earlier research supplied the question, model comparisons and frozen evidence. OpenAI Codex implemented this separate interactive audit, scoring code, tests and documentation at his request. The existing study's data and results have not been changed. This is an educational software artifact. It provides no investment advice.
+The 30 runs and their comparisons come from Aarav Nagar's earlier study. OpenAI Codex wrote this separate audit, its scoring code, tests and documentation. Antigravity helped publish it. The existing study's data and results have not been changed. This is an educational software artifact. It provides no investment advice.
