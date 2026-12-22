@@ -3,76 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Change the dates on ten matched FinRL runs and see how model rankings shift. Reproduce the original results, inspect each seed and download your slice.">
-<title>SplitCheck · The FinRL window experiment</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="A map of every test window in five years of trading-model results. Drag to change the dates and watch the winner change.">
+<title>SplitCheck: change the dates, change the winner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 3h26L3 29z' fill='%23ffb000'/%3E%3Cpath d='M3 16V3h13z' fill='%231540c4'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script defer src="snapshot.js"></script>
+<script defer src="kernel.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
-<header><nav><a class="brand" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#163c36"/><path d="M6 23 11 12 16 16 25 7" fill="none" stroke="#abe481" stroke-width="3"/><path d="M6 13 12 19 19 12 25 23" fill="none" stroke="#fff" stroke-width="2"/></svg> SplitCheck</a>
-<div class="nav"><a href="#sweep">All windows</a><a href="#proof">Methods</a><a href="https://github.com/Aarav-Nagar/SplitCheck">Source ↗</a></div></nav></header>
+<a class="skip" href="#result">Skip to the chosen window</a>
+<header>
+<a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26L3 29z" fill="#ffb000"/><path d="M3 16V3h13z" fill="#1540c4"/></svg>SplitCheck</a>
+<nav aria-label="Page"><a href="#claim">Pick a winner</a><a href="#how">How it works</a><a href="#own">Your data</a><a href="https://github.com/Aarav-Nagar/SplitCheck">Source</a></nav>
+</header>
 <main id="top">
-<section class="intro">
-<p class="eyebrow">FinRL / Matched-seed experiment</p>
-<h1>Do the dates change<br>which model wins?</h1>
-<p>Two trading agents use different prediction signals. Keep their training fixed, move the evaluation dates, and compare their risk-adjusted returns across ten matched runs.</p>
+<noscript><p class="noscript">SplitCheck needs JavaScript to score the windows. The method and source data are in the <a href="https://github.com/Aarav-Nagar/SplitCheck">repository</a>.</p></noscript>
+<div class="stage">
+<section class="plate" aria-label="Map of every test window">
+<div class="title">
+<h1>Change the dates and the winner changes</h1>
+<p id="explain">Two trading agents differ in one forecasting signal: a small neural network (ANN) or a matrix product state (MPS), a method from quantum physics. Each point is one stretch of 2019 to 2023. <b>Drag on the map.</b></p>
+</div>
+<p id="now" aria-hidden="true"></p>
+<div class="map" id="map">
+<canvas id="paint" aria-hidden="true"></canvas>
+<svg id="overlay" aria-hidden="true"></svg>
+<div id="hit" tabindex="0" role="application" aria-label="Window map. Left and right arrows move the start date. Up and down arrows move the end date. Hold Shift to move about a month." aria-describedby="scale"></div>
+<p id="busy" role="status">Scoring every window…</p>
+</div>
+<p class="scale" id="scale">Deeper colour means a wider gap in the ten-run average Sharpe ratio, reaching full depth at 0.25. Pale means nearly tied. The dotted ink is <span class="mpsName">MPS signal</span>.</p>
 </section>
-<noscript>This interactive audit requires JavaScript. The source data and method are available in the repository.</noscript>
-<section class="panel" aria-label="Compare the two signals">
-<div class="controls">
-<div class="presets" id="presets" role="group" aria-label="Choose evaluation window"></div>
-<button id="download" class="plain" type="button">Download CSV ↓</button>
-</div>
-<div class="layout">
-<div class="chartbox">
-<div class="labelrow"><h2>Growth of $100</h2><span id="period"></span></div>
-<div class="legend"><span class="ann">ANN</span><span class="mps">MPS</span><span class="base">Base FinRL</span></div>
-<div id="chart" tabindex="0" role="group" aria-label="Mean account values. Use left and right arrows to inspect each trading day."><svg id="lines" aria-hidden="true"></svg><div id="tip" hidden></div></div>
-<p class="quiet">Each run starts at $100 on the selected date. Lines average the ten runs for each model.</p>
-<div class="sliders">
-<label>Start <output id="fromText" for="from"></output><input id="from" type="range" min="0" step="1"></label>
-<label>End <output id="toText" for="to"></output><input id="to" type="range" min="21" step="1"></label>
-</div>
-</div>
-<aside aria-live="polite" aria-atomic="true">
-<div class="eyebrow" id="windowType">Original window</div>
+<section class="panel" id="result" aria-label="The chosen window">
 <h2 id="winner"></h2>
-<p id="detail"></p>
-<div class="scores">
-<div><span class="ann">ANN</span><b id="sa"></b></div>
-<div><span class="mps">MPS</span><b id="sm"></b></div>
-<div><span class="base">Base FinRL</span><b id="sb"></b></div>
+<p id="range"></p>
+<div class="seedline"><p id="agree"></p><ol id="seeds" aria-label="Which signal led in each training run"></ol></div>
+<figure>
+<figcaption>Average account value, starting from $100</figcaption>
+<svg id="lines" role="img"></svg>
+</figure>
+<div class="time">
+<p><span>Start <output id="fromText" for="from"></output></span><span>End <output id="toText" for="to"></output></span></p>
+<div class="dual"><div class="track"><i id="fill"></i></div>
+<input id="from" name="from" type="range" min="0" step="1" aria-label="Start date">
+<input id="to" name="to" type="range" min="0" step="1" aria-label="End date">
 </div>
-<p class="quiet">Mean annualized Sharpe ratio across seeds. Higher means more average return per unit of volatility in this window.</p>
-<hr><h3>Which signal led in each seed?</h3>
-<div id="seeds"></div><p class="quiet" id="caution"></p>
-</aside>
 </div>
-<details><summary>See the ten matched runs</summary><div class="table"><table><thead><tr><th>Seed</th><th>Base</th><th>ANN</th><th>MPS</th><th>MPS − ANN</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+<div class="spots" id="spots" role="group" aria-label="Marked windows"></div>
+<div id="claim">
+<h2>Make it say what you want</h2>
+<p>Pick a winner. The page finds the longest window that backs you.</p>
+<div class="choose" id="choose" role="group" aria-label="Choose which signal should win"></div>
+<div id="story" hidden></div>
+</div>
+<p class="caveat" id="caveat"></p>
+<div class="actions"><button type="button" id="download">Download these numbers (CSV)</button><button type="button" id="share">Copy link to this window</button></div>
+<p id="said" role="status"></p>
+<details id="runs"><summary>Sharpe ratio for every training run</summary><div class="table"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></details>
 </section>
-<section id="sweep" class="section">
-<div><div class="eyebrow">Window sensitivity</div><h2>What if we try every start date?</h2>
-<p>Choose a holding period. Each comparison uses the same seed and dates for both signals. The longer the period, the fewer starting dates fit.</p></div>
-<div class="sweep panel">
-<label for="length">Holding period <output for="length" id="lengthText"></output></label>
-<input id="length" type="range" min="21" max="1256" step="1" value="252">
-<div class="sweepPresets" id="horizons"></div>
-<div class="split" aria-hidden="true"><div id="aBar"></div><div id="bBar"></div></div>
-<div class="labelrow"><b class="ann" id="aShare"></b><b class="mps" id="bShare"></b></div>
-<p id="counts" aria-live="polite"></p>
-<p class="quiet">These windows overlap. Their shares describe this sample and cannot estimate the probability of future performance.</p>
+</div>
+
+<section id="how" class="prose">
+<h2>How it works</h2>
+<div class="cols">
+<div>
+<h3>Method</h3>
+<p>An earlier study trained a reinforcement learning agent to trade ten times for each of three setups: a plain agent (Base FinRL), one given a neural network forecast, and one given an MPS forecast. A <b>seed</b> is one of those training runs with its own random starting conditions. Run 3 of one setup is compared with run 3 of the other.</p>
+<p>The <b>Sharpe ratio</b> is the average daily return divided by how much the daily return varies, scaled to a year by √252, with a zero risk-free rate. Higher is better. For any window the first return is set to zero, as in the study. No agent is retrained and no order is replayed: the page re-scores saved daily account values.</p>
+<p>The map covers every window of at least 21 daily steps. It averages the ten Sharpe ratios for each signal and colours the point by the difference. A background worker in your browser computes it with a running (Welford) mean and variance. <span id="live"></span></p>
+</div>
+<div id="studyFacts">
+<h3>Checks</h3>
+<p id="checks"></p>
+<h3>Benchmark</h3>
+<p id="bench"></p>
+<h3>Two counts that differ</h3>
+<p id="twoCounts"></p>
+</div>
+<div>
+<h3>Limits</h3>
+<p>The windows overlap heavily and all come from ten seeds in one stretch of one market. A share of windows describes this sample. It is not a probability, and it says nothing about future returns.</p>
+<p id="limitInterval"></p>
+<p>This is an educational tool, not investment advice.</p>
+<h3>Where it came from</h3>
+<p>The 30 runs come from Aarav Nagar’s earlier study. The <a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">original evidence</a> is pinned and copied unchanged. OpenAI Codex wrote the original audit and scoring code, Antigravity helped publish it, and Claude Code did this redesign, at Aarav Nagar’s request.</p>
+</div>
 </div>
 </section>
-<section id="proof" class="proof">
-<p class="eyebrow">Reproducibility</p><h2>How to check the numbers</h2>
-<div class="stats"><div><b>150 / 150</b>published metrics matched</div><div><b>7,644,660</b>paired window comparisons</div><div><b id="speed"></b>local scoring speedup</div></div>
-<div class="columns">
-<div><h3>What changed?</h3><p>The original experiment compared a plain FinRL agent with two versions given an additional signal, from an artificial neural network (ANN) or a matrix product state (MPS). This tool re-scores their saved account values. It does not train agents or replay orders.</p><p>The first return in each slice is zero, following the study. Sharpe uses the mean daily return divided by its sample standard deviation, scaled by √252, with a zero risk-free rate. The headline compares average per-run Sharpes, not the Sharpe of the average curve.</p></div>
-<div><h3>What does the evidence support?</h3><p>The primary MPS minus ANN difference was −0.037. The study’s paired bootstrap interval of −0.113 to +0.045 spans zero. This does not establish a reliable advantage. Other slices are exploratory and share observations.</p><p id="timing"></p><p>The audit checks total return, annualized return, annualized volatility, Sharpe and maximum drawdown. It excludes the trade counter and buy-and-hold reference.</p></div>
+
+<section id="own" class="prose">
+<h2>Use your own data</h2>
+<p>Have two strategies, funds or models? Load a CSV with two columns of daily account values or prices, one row per day, oldest first. A date column may come first. Between 40 and 3,000 rows. The file is read in this tab and is not uploaded.</p>
+<div class="actions">
+<label class="file">Choose a CSV file<input type="file" id="file" name="file" accept=".csv,text/csv"></label>
+<button type="button" id="back" hidden>Back to the study</button>
 </div>
-<a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">View the original evidence ↗</a>
+<p id="fileSays" role="status"></p>
 </section>
 </main>
-<footer><span>SplitCheck · Educational research</span><span>Built with OpenAI Codex · No investment advice</span></footer>
-</body></html>
+<p id="announce" class="hidden" aria-live="polite"></p>
+</body>
+</html>
