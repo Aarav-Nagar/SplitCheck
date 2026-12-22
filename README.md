@@ -2,7 +2,7 @@
 
 SplitCheck shows how the winner of a model comparison depends on the test dates: it maps every window of five years of saved trading results, lets you drag across them, and will write you the cherry-picked headline along with what it leaves out.
 
-[Open it](https://aarav-nagar.github.io/SplitCheck/) · [Original data](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final) · [Local benchmark](measurement.json)
+[Open it](https://aarav-nagar.github.io/SplitCheck/) · [Watch the 2:31 demo](https://youtu.be/E-s-AH3_2eI) · [Original data](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final) · [Local benchmark](measurement.json)
 
 ![The map: across is the start date, up is the end date, colour shows which signal had the higher mean Sharpe ratio](docs/screenshot.png)
 

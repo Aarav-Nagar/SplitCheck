@@ -94,6 +94,13 @@ def drag(page, path, seconds):
     page.mouse.up()
 
 
+def trace(page, path, seconds):
+    """Drag along a path, starting from its first point."""
+    page.mouse_at = tuple(page.evaluate('p => { const r = document.querySelector("#map").getBoundingClientRect();'
+                                        ' return [r.x + X(p[0]), r.y + Y(p[1])]; }', path[0]))
+    drag(page, path, seconds)
+
+
 def scroll(page, selector, gap=20):
     page.evaluate('([s, g]) => scrollTo({top: scrollY + document.querySelector(s).getBoundingClientRect().top - g, behavior: "smooth"})',
                   [selector, gap])
@@ -118,14 +125,20 @@ try:
         at = 0.0
 
         def act(i):
-            if i == 3:
+            if i == 0:
+                time.sleep(1.5)
+                trace(page, [[0, 1256], [300, 1256], [330, 620], [560, 760], [860, 1130], [60, 330]], dur[i] - 4)
+            elif i == 1:  # start date across, then end date down, as the words describe them
+                time.sleep(dur[i] * 0.2)
+                trace(page, [[60, 1100], [850, 1100], [60, 1100], [60, 200], [60, 900]], dur[i] * 0.6)
+            elif i == 2:
+                page.evaluate('select(0, data.dates.length - 1)')
+            elif i == 3:
                 page.get_by_role('button', name='2019', exact=True).click()
             elif i == 4:
                 page.evaluate('select(0, 251)')
                 path = [[60, 330], [330, 620], [560, 760], [430, 1100], [120, 1180]]
-                page.mouse_at = tuple(page.evaluate('p => { const r = document.querySelector("#map").getBoundingClientRect();'
-                                                    ' return [r.x + X(p[0]), r.y + Y(p[1])]; }', path[0]))
-                drag(page, path, dur[i] - 2)
+                trace(page, path, dur[i] - 2)
             elif i == 5:
                 time.sleep(dur[i] / 2)
                 page.click('#choose button[data-side=mps]')
