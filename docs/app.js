@@ -10,7 +10,8 @@ const study = {
   names: ['Neural network signal', 'MPS signal'], short: ['Neural network', 'MPS signal'], own: false,
 };
 const INK = {mps: [21, 64, 196], ann: [255, 176, 0]};
-const MIN = 21, FULL_DEPTH = 0.25;
+const MIN = 21;
+let fullDepth = 0.25;
 const num = x => x.toLocaleString('en-US');
 const dec = (x, d = 3) => x === null || Number.isNaN(x) ? 'undefined' : x.toFixed(d).replace('-', '−');
 const gapText = g => Math.abs(g) < 0.01 ? dec(Math.abs(g), 4) : dec(Math.abs(g));
@@ -50,6 +51,15 @@ function compute(pairs, min) {
 
 function paintImage() {
   const n = map.days;
+  // The study keeps a fixed scale. A single uploaded pair has its own range, so
+  // full depth is set at the 90th percentile of its gaps.
+  fullDepth = 0.25;
+  if (data.own) {
+    const sizes = Float64Array.from(map.gap.filter(g => !Number.isNaN(g)), Math.abs).sort();
+    fullDepth = sizes[Math.floor(0.9 * (sizes.length - 1))] || 0.25;
+  }
+  el('depth').textContent = fullDepth === 0.25 ? '0.25' : fullDepth.toPrecision(2);
+  el('gapOf').textContent = data.own ? 'the Sharpe ratio' : 'the ten-run average Sharpe ratio';
   image = document.createElement('canvas');
   mask = document.createElement('canvas');
   image.width = image.height = mask.width = mask.height = n;
@@ -59,7 +69,7 @@ function paintImage() {
       const g = map.gap[s * n + e];
       const at = ((n - 1 - e) * n + s) * 4;
       if (Number.isNaN(g)) { pixels.data.set([214, 217, 222, 255], at); continue; }
-      const t = 0.05 + 0.95 * Math.sqrt(Math.min(1, Math.abs(g) / FULL_DEPTH));
+      const t = 0.05 + 0.95 * Math.sqrt(Math.min(1, Math.abs(g) / fullDepth));
       const ink = g > 0 ? INK.mps : INK.ann;
       for (let c = 0; c < 3; c++) pixels.data[at + c] = 255 + (ink[c] - 255) * t;
       pixels.data[at + 3] = 255;
@@ -90,7 +100,8 @@ function findRegions() {
       for (const o of other) room = Math.min(room, Math.hypot((o.i - c.i) / 2.2, o.j - c.j));
       if (!best || room > best.room) best = {side, s: c.s, e: c.e, room};
     }
-    return best;
+    // A patch too small to hold its name would only hide the marks on it.
+    return best && best.room >= 2 ? best : null;
   }).filter(Boolean);
 }
 
@@ -98,7 +109,26 @@ function findRegions() {
 const X = i => box.x + box.w * i / (map.days - 1);
 const Y = j => box.y + box.h * (1 - j / (map.days - 1));
 
+// Keep the headline inside the empty half of the map: shrink it, and if it
+// still would cross the diagonal, set it above the map.
+function fitTitle() {
+  const plate = el('map').parentElement, title = plate.querySelector('.title');
+  plate.classList.remove('compact', 'stacked');
+  if (getComputedStyle(title).position !== 'absolute') return;
+  const clear = () => {
+    const m = el('map').getBoundingClientRect(), t = title.getBoundingClientRect();
+    const w = m.width - 54, h = m.height - 90;
+    const diagonal = m.top + 44 + h * (1 - (t.left - m.left - 46) / w);
+    return t.top > diagonal + 30;
+  };
+  if (clear()) return;
+  plate.classList.add('compact');
+  if (clear()) return;
+  plate.classList.replace('compact', 'stacked');
+}
+
 function layout() {
+  fitTitle();
   const host = el('map'), width = host.clientWidth, height = host.clientHeight;
   if (!map || width < 100) return;
   box = {x: 46, y: 44, w: width - 46 - 8, h: height - 44 - 46, width, height};
@@ -340,11 +370,10 @@ function setClaim(side, move = true) {
     ? 'Only one window is this long, so no other window of its length can disagree. That is not extra support.'
     : `There are ${num(row.count)} windows of exactly this length. <b>${num(against)} of them (${share(against, row.count)})</b> put the other side ahead. They lie on the dashed line.`);
   items.push(`Across all ${num(all)} windows of every length, ${share(allAgainst, all)} put the other side ahead.`);
+  items.push('Windows like these overlap heavily, so these shares describe this sample. They are not probabilities.');
   if (data.pairs.length > 1) {
     const agree = sign > 0 ? map.mps[at] : map.ann[at];
     items.push(`The headline is an average: <b>${agree} of 10 training runs</b> agree and ${10 - agree} do not.`);
-    const p = research.primary;
-    items.push(`For the full period the study’s 95% interval for the gap, MPS minus neural network, runs from ${dec(p.paired_seed_bootstrap_95pct_lower)} to +${dec(p.paired_seed_bootstrap_95pct_upper)}. It includes zero, so neither signal is shown to be better.`);
   }
   el('story').innerHTML = `<blockquote class="for-${side}">“${escape(headline)}”</blockquote>` +
     `<h3>What that headline leaves out</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>` +
@@ -383,10 +412,13 @@ hit.addEventListener('keydown', e => {
 el('from').addEventListener('input', () => select(Math.min(+el('from').value, end - MIN), end));
 el('to').addEventListener('input', () => select(start, Math.max(+el('to').value, start + MIN)));
 
-el('story').addEventListener('click', e => {
-  if (!e.target.closest('.toMap a')) return;
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[href^="#"]');
+  if (!link) return;
   e.preventDefault();
-  el('map').scrollIntoView({block: 'center'});
+  const target = link.closest('.toMap') ? el('map') : el(link.getAttribute('href').slice(1));
+  target.scrollIntoView({block: link.closest('.toMap') ? 'center' : 'start'});
+  if (link.classList.contains('skip')) { target.tabIndex = -1; target.focus({preventScroll: true}); }
 });
 
 el('download').addEventListener('click', () => {
@@ -469,6 +501,7 @@ async function show(next) {
   el('back').hidden = !data.own;
   el('heading').textContent = data.own ? 'Every window in your file' : 'Change the dates and the winner changes';
   el('dotted').textContent = data.names[1];
+  el('averaged').textContent = data.own ? 'Value' : 'Average account value';
   el('runsLabel').textContent = data.own ? 'Sharpe ratio of both columns' : 'Sharpe ratio for every training run';
   render();
 }

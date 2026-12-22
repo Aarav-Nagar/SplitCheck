@@ -133,6 +133,14 @@ try:
             ready(page)
             assert window(page) == [0, 1256]
 
+            # In-page links scroll without dropping the shared window.
+            page.get_by_role('button', name='2019', exact=True).click()
+            page.wait_for_timeout(400)
+            page.get_by_role('link', name='How it works').click()
+            page.reload()
+            ready(page)
+            assert window(page) == [0, 251]
+
             # Export: 30 rows matching what is on screen.
             page.get_by_role('button', name='2019', exact=True).click()
             window(page)
@@ -148,7 +156,7 @@ try:
             # Make it say what you want.
             page.click('#choose button[data-side=mps]')
             assert window(page) == [300, 1256]
-            for text in ['956 trading days', '0.0001', '300 of them (99.7%)', '3 of 10 training runs', 'includes zero']:
+            for text in ['956 trading days', '0.0001', '300 of them (99.7%)', '3 of 10 training runs', 'not probabilities']:
                 expect(page.locator('#story')).to_contain_text(text)
             page.wait_for_timeout(400)
             assert 'claim=mps' in page.url
@@ -180,6 +188,23 @@ try:
                 page.click('#back')
                 expect(page.locator('#winner')).to_contain_text('by 0.037')
             context.close()
+
+        # On laptop screens the headline must not cover the map or its labels.
+        for width, height in [(1101, 700), (1280, 720), (1366, 768), (1440, 780), (1920, 1080)]:
+            page = browser.new_page(viewport={'width': width, 'height': height})
+            watch(page, errors, outside)
+            page.goto(url)
+            ready(page)
+            page.wait_for_timeout(200)
+            clash = page.evaluate('''() => { const t = document.querySelector('.title').getBoundingClientRect();
+                const hits = [...document.querySelectorAll('#overlay text')].filter(e => { const b = e.getBoundingClientRect();
+                  return b.right > t.left && b.left < t.right && b.bottom > t.top && b.top < t.bottom; }).map(e => e.textContent);
+                const m = document.querySelector('#map').getBoundingClientRect(), r = document.querySelector('#paint').getBoundingClientRect();
+                if (t.bottom > r.top && t.top < r.bottom && t.top < r.bottom - r.height * (t.left - r.left) / r.width) hits.push('diagonal');
+                return hits; }''')
+            assert not clash, (width, height, clash)
+            layout_ok(page)
+            page.close()
 
         # No entrance under reduced motion.
         context = browser.new_context(reduced_motion='reduce')

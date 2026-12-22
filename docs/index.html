@@ -34,14 +34,14 @@
 <div id="hit" tabindex="0" role="application" aria-label="Window map. Left and right arrows move the start date. Up and down arrows move the end date. Hold Shift to move about a month." aria-describedby="scale"></div>
 <p id="busy" role="status">Scoring every window…</p>
 </div>
-<p class="scale" id="scale">Deeper colour means a wider gap in the ten-run average Sharpe ratio, reaching full depth at 0.25. Pale means nearly tied. The dotted ink is <span class="mpsName" id="dotted">MPS signal</span>.</p>
+<p class="scale" id="scale">Deeper colour means a wider gap in <span id="gapOf">the ten-run average Sharpe ratio</span>, reaching full depth at <span id="depth">0.25</span>. Pale means nearly tied. The dotted ink is <span class="mpsName" id="dotted">MPS signal</span>.</p>
 </section>
 <section class="panel" id="result" aria-label="The chosen window">
 <h2 id="winner"></h2>
 <p id="range"></p>
 <div class="seedline"><p id="agree"></p><ol id="seeds" aria-label="Which signal led in each training run"></ol></div>
 <figure>
-<figcaption>Average account value, starting from $100</figcaption>
+<figcaption><span id="averaged">Average account value</span>, starting from $100</figcaption>
 <svg id="lines" role="img"></svg>
 </figure>
 <div class="time">

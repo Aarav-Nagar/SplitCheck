@@ -109,7 +109,12 @@ export function parseCsv(text, {minRows = 40, maxRows = 3000} = {}) {
         throw Error('Line ' + number + ': "' + cell.slice(0, 20) + '" is not a positive number. Use account values or prices, not returns, without thousands separators.');
       values[k].push(Number(cell));
     });
-    if (width === 3) dates.push(cells[0].slice(0, 24));
+    if (width === 3) {
+      const date = cells[0].slice(0, 24), previous = dates.at(-1);
+      if (/^\d{4}-\d\d-\d\d/.test(date) && /^\d{4}-\d\d-\d\d/.test(previous ?? '') && date <= previous)
+        throw Error('Line ' + number + ': ' + date + ' does not come after ' + previous + '. Put the oldest day first, one row per date.');
+      dates.push(date);
+    }
   }
   const names = header ? header.slice(-2).map(n => n.slice(0, 32) || 'Column') : ['Column 1', 'Column 2'];
   return {names, dates: width === 3 ? dates : values[0].map((_, i) => 'day ' + (i + 1)), values};

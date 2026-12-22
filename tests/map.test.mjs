@@ -74,6 +74,8 @@ test('reads a two-column or dated CSV and explains what is wrong', () => {
   const dated = parseCsv('date,alpha,beta\n' + body(i => `d${i},${100 + i},${90 + i}`));
   assert.deepEqual([dated.names, dated.dates[0], dated.values[1][49]], [['alpha', 'beta'], 'd0', 139]);
   assert.deepEqual(parseCsv(body(i => `${i + 1},2`)).names, ['Column 1', 'Column 2']);
+  assert.throws(() => parseCsv('d,a,b\n' + body(i => `${2030 - i}-01-02,1,2`)), /oldest day first/);
+  assert.throws(() => parseCsv(body(() => '2020-01-02,1,2')), /does not come after/);
   assert.throws(() => parseCsv(''), /empty/);
   assert.throws(() => parseCsv('a,b\n1,2'), /At least 40/);
   assert.throws(() => parseCsv(body(() => '1,2,3,4')), /4 columns/);
