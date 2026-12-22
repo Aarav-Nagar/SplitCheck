@@ -13,7 +13,7 @@ const INK = {mps: [21, 64, 196], ann: [255, 176, 0]};
 const MIN = 21, FULL_DEPTH = 0.25;
 const num = x => x.toLocaleString('en-US');
 const dec = (x, d = 3) => x === null || Number.isNaN(x) ? 'undefined' : x.toFixed(d).replace('-', '−');
-const gapText = g => Math.abs(g) < 0.0005 ? dec(Math.abs(g), 4) : dec(Math.abs(g));
+const gapText = g => Math.abs(g) < 0.01 ? dec(Math.abs(g), 4) : dec(Math.abs(g));
 const share = (a, b) => (100 * a / b).toFixed(a && a / b < 0.01 ? 2 : 1) + '%';
 const day = i => /^\d{4}-\d\d-\d\d$/.test(data.dates[i])
   ? new Date(data.dates[i] + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'})
@@ -165,6 +165,7 @@ function drawOverlay() {
   }
   const px = X(start), py = Y(end);
   out += `<path d="M${px} ${py}V${y + h}M${px} ${py}H${x}" stroke="#121417" stroke-width="1" stroke-dasharray="2 3" fill="none"/>`;
+  const placed = [];
   for (const spot of spots) {
     if (!spot.mark) continue;
     const sx = X(spot.start), sy = Y(spot.end);
@@ -174,6 +175,9 @@ function drawOverlay() {
     if (spot.start === 0 && spot.end === n - 1) ty = sy + 20;
     else if (spot.end - spot.start < n * 0.05) { tx = sx + 12; ty = sy + 16; }
     out += `<circle cx="${sx}" cy="${sy}" r="4.5" fill="#fff" stroke="#121417" stroke-width="2"/>`;
+    // Short windows sit close together on the diagonal; move a second label down.
+    while (text && placed.some(([px2, py2]) => Math.abs(px2 - tx) < 170 && Math.abs(py2 - ty) < 17)) ty += 17;
+    placed.push([tx, ty]);
     if (text) out += `<text class="on" x="${tx}" y="${ty}" text-anchor="${anchor}">${escape(text)}</text>`;
   }
   out += `<circle cx="${px}" cy="${py}" r="12" fill="none" stroke="#fff" stroke-width="6"/>` +
@@ -343,7 +347,8 @@ function setClaim(side, move = true) {
     items.push(`For the full period the study’s 95% interval for the gap, MPS minus neural network, runs from ${dec(p.paired_seed_bootstrap_95pct_lower)} to +${dec(p.paired_seed_bootstrap_95pct_upper)}. It includes zero, so neither signal is shown to be better.`);
   }
   el('story').innerHTML = `<blockquote class="for-${side}">“${escape(headline)}”</blockquote>` +
-    `<h3>What that headline leaves out</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>`;
+    `<h3>What that headline leaves out</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>` +
+    '<p class="toMap"><a href="#top">See this window on the map</a></p>';
   if (move) {
     remember();
     el('announce').textContent = headline;
@@ -377,6 +382,12 @@ hit.addEventListener('keydown', e => {
 });
 el('from').addEventListener('input', () => select(Math.min(+el('from').value, end - MIN), end));
 el('to').addEventListener('input', () => select(start, Math.max(+el('to').value, start + MIN)));
+
+el('story').addEventListener('click', e => {
+  if (!e.target.closest('.toMap a')) return;
+  e.preventDefault();
+  el('map').scrollIntoView({block: 'center'});
+});
 
 el('download').addEventListener('click', () => {
   const keys = Object.keys(metrics[0][1]);
@@ -456,6 +467,9 @@ async function show(next) {
   el('explain').hidden = data.own;
   el('studyFacts').hidden = data.own;
   el('back').hidden = !data.own;
+  el('heading').textContent = data.own ? 'Every window in your file' : 'Change the dates and the winner changes';
+  el('dotted').textContent = data.names[1];
+  el('runsLabel').textContent = data.own ? 'Sharpe ratio of both columns' : 'Sharpe ratio for every training run';
   render();
 }
 

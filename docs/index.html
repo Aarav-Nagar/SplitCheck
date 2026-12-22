@@ -7,7 +7,7 @@
 <meta name="description" content="A map of every test window in five years of trading-model results. Drag to change the dates and watch the winner change.">
 <title>SplitCheck: change the dates, change the winner</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 3h26L3 29z' fill='%23ffb000'/%3E%3Cpath d='M3 16V3h13z' fill='%231540c4'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="style.css">
 <script defer src="snapshot.js"></script>
 <script defer src="kernel.js"></script>
@@ -16,7 +16,7 @@
 <body>
 <a class="skip" href="#result">Skip to the chosen window</a>
 <header>
-<a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26L3 29z" fill="#ffb000"/><path d="M3 16V3h13z" fill="#1540c4"/></svg>SplitCheck</a>
+<a class="brand" href="#top"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26L3 29z" fill="#ffb000"/><path d="M3 16V3h13z" fill="#1540c4"/></svg><span translate="no">SplitCheck</span></a>
 <nav aria-label="Page"><a href="#claim">Pick a winner</a><a href="#how">How it works</a><a href="#own">Your data</a><a href="https://github.com/Aarav-Nagar/SplitCheck">Source</a></nav>
 </header>
 <main id="top">
@@ -24,7 +24,7 @@
 <div class="stage">
 <section class="plate" aria-label="Map of every test window">
 <div class="title">
-<h1>Change the dates and the winner changes</h1>
+<h1 id="heading">Change the dates and the winner changes</h1>
 <p id="explain">Two trading agents differ in one forecasting signal: a small neural network (ANN) or a matrix product state (MPS), a method from quantum physics. Each point is one stretch of 2019 to 2023. <b>Drag on the map.</b></p>
 </div>
 <p id="now" aria-hidden="true"></p>
@@ -34,7 +34,7 @@
 <div id="hit" tabindex="0" role="application" aria-label="Window map. Left and right arrows move the start date. Up and down arrows move the end date. Hold Shift to move about a month." aria-describedby="scale"></div>
 <p id="busy" role="status">Scoring every window…</p>
 </div>
-<p class="scale" id="scale">Deeper colour means a wider gap in the ten-run average Sharpe ratio, reaching full depth at 0.25. Pale means nearly tied. The dotted ink is <span class="mpsName">MPS signal</span>.</p>
+<p class="scale" id="scale">Deeper colour means a wider gap in the ten-run average Sharpe ratio, reaching full depth at 0.25. Pale means nearly tied. The dotted ink is <span class="mpsName" id="dotted">MPS signal</span>.</p>
 </section>
 <section class="panel" id="result" aria-label="The chosen window">
 <h2 id="winner"></h2>
@@ -61,7 +61,7 @@
 <p class="caveat" id="caveat"></p>
 <div class="actions"><button type="button" id="download">Download these numbers (CSV)</button><button type="button" id="share">Copy link to this window</button></div>
 <p id="said" role="status"></p>
-<details id="runs"><summary>Sharpe ratio for every training run</summary><div class="table"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></details>
+<details id="runs"><summary id="runsLabel">Sharpe ratio for every training run</summary><div class="table"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div></details>
 </section>
 </div>
 

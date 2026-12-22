@@ -1,41 +1,63 @@
 # SplitCheck
 
-[Open the interactive experiment](https://aarav-nagar.github.io/SplitCheck/) · [Original data](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final) · [Local benchmark](measurement.json)
+SplitCheck shows how the winner of a model comparison depends on the test dates: it maps every window of five years of saved trading results, lets you drag across them, and will write you the cherry-picked headline along with what it leaves out.
 
-**Can changing just the evaluation dates flip the ranking of two signals in a trading agent?**
+[Open it](https://aarav-nagar.github.io/SplitCheck/) · [Original data](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final) · [Local benchmark](measurement.json)
 
-Open the full period, then select **2019**. The mean MPS minus ANN Sharpe changes from −0.0366 to +0.0048. Both use the same saved policies. The small 2019 lead is an exploratory example of date sensitivity. It provides no evidence of a dependable trading edge.
+![The map: across is the start date, up is the end date, colour shows which signal had the higher mean Sharpe ratio](docs/screenshot.png)
 
-## Try it
+OpenAI Codex wrote the original audit and scoring code, Antigravity helped publish it, and Claude Code did this redesign, at Aarav Nagar's request. The 30 runs come from Aarav Nagar's earlier study.
 
-Open `docs/index.html` directly in a browser, even offline. No sign-in, keys, account data or server are needed. The chart rescales each seed's account value to $100 at the selected start. Choose a calendar year or drag the date controls. Compare individual seeds, export the 30 rows as CSV, or change the holding period to see every possible starting date.
+## What you are looking at
 
-The reference policy is Base FinRL. The other two versions add a prediction from an artificial neural network (ANN) or a matrix product state (MPS) to the agent's observations. Each comparison matches the seed and evaluation dates. A seed sets the random starting conditions of a particular training run.
+A trading agent was trained ten times in each of three setups: plain (Base FinRL), with a forecast from a small artificial neural network (ANN), and with a forecast from a matrix product state (MPS), a method borrowed from quantum physics. A **seed** is one training run with its own random starting conditions. The **Sharpe ratio** is the average daily return divided by how much it varies, scaled to a year.
 
-## Reproduce locally
+Each point of the map is one window of at least 21 daily steps (764,466 of them). Across is its start date, up is its end date. Marigold means the neural network signal had the higher Sharpe ratio averaged over the ten seeds, blue (with dots) means the MPS signal did, and pale means nearly tied.
 
-Use Node.js 20 or newer. No package installation is needed.
+Over the full period the neural network leads by 0.037. In 2019 alone MPS leads by 0.0048. The longest window that lets MPS "win" is 956 trading days with a lead of 0.0001, and 300 of the 301 windows of that length disagree.
+
+**The study's 95% interval for the full-period gap (MPS minus ANN), −0.113 to +0.045, includes zero. Neither signal is shown to be better. Not investment advice.**
+
+## Use it
+
+- Drag or tap the map, drag the two date handles, or focus the map and use the arrow keys (left and right move the start, up and down the end, Shift moves a month).
+- Pick which signal you want to win to see the longest window that backs it.
+- The address keeps the window, so a link reopens it. The CSV button saves the 30 rows behind it.
+- Load your own CSV: two columns of daily account values or prices, optionally with a date column first, 40 to 3,000 rows. It is read in the tab and not uploaded.
+
+`docs/index.html` also opens straight from disk, offline. No sign-in, keys or server, and the page makes no outside requests. Where a browser refuses the background worker, the map is computed on the page itself.
+
+## Reproduce
+
+Node.js 20 or newer, no packages.
 
 ```sh
-npm test
-npm run build
-npm run verify
+npm test            # engine, map and CSV tests
+npm run build       # regenerate docs/snapshot.js, kernel.js and font.css
+npm run verify      # tests, then check the generated files are current
+npm start           # serve docs/ at http://127.0.0.1:4197/
 npm run benchmark -- 5
+python tests/browser.py <folder>   # needs Playwright: map, drag, touch, keyboard, links, export, three widths
+python video/make_demo.py <out.mp4>  # Windows voice; needs Playwright and imageio-ffmpeg
 ```
 
-The benchmark prints local timing to the terminal. To replace the stored timing intentionally, run `node benchmark.mjs 5 --save` and then `npm run build`. The saved file describes one machine. Hardware, other activity and worker count affect runtimes. The tests independently check arithmetic on small examples, verify every seed against the source metrics, and compare the rolling calculation against a direct two-pass calculation.
+## Method and checks
 
-## What was measured
+- The [source tables](data/) are exact copies from the [pinned experiment](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/commit/49b129a8b2171e96af39aaea71e4a7e07653fd34) under its MIT license. The loader checks file hashes, aligned dates and 30 distinct model and seed pairs. The equal-weight reference is excluded.
+- All **150** published values (total return, annualized return, annualized volatility, Sharpe and maximum drawdown, ten seeds, three setups) match to an absolute tolerance of 1e−10; the largest error is about 1.6e−15. Trade counts are outside this audit.
+- 1,257 account observations, January 2, 2019 to December 28, 2023. Following the [source method](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/blob/49b129a8b2171e96af39aaea71e4a7e07653fd34/run_experiment.py#L789-L865), the first return in each window is zero; Sharpe uses the sample standard deviation, √252 and a zero risk-free rate. Gaps under 1e−12 are ties; a flat series is left unranked.
+- [`engine.mjs`](engine.mjs) is the original scoring code, unchanged. [`map.mjs`](map.mjs) keeps the same Welford recurrence per window instead of summing by length. Tests compare it with `score` on 2,000 windows and with `sweep`'s per-seed counts at every length.
+- Two counts differ on purpose. By the **ten-seed mean** (the map), MPS leads 148,462 of 764,466 windows. Counting **each seed's comparison** separately (the original sweep), there are 7,644,660 paired comparisons.
+- Colour depth grows with the square root of the gap and is full at 0.25, so the small gaps of long windows stay visible.
 
-- The [source tables](data/) are exact copies from the [pinned experiment](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/commit/49b129a8b2171e96af39aaea71e4a7e07653fd34) under its MIT license. The loader checks file hashes, aligned dates and 30 distinct model/seed pairs. The separate equal-weight reference is excluded.
-- Across ten seeds and three conditions, all **150** published values for total return, annualized return, annualized volatility, Sharpe and maximum drawdown match to absolute tolerance 1e−10. The largest observed error was about 1.6e−15. Trade counts are outside this audit.
-- There are 1,257 account observations, from January 2, 2019 through December 28, 2023. For each seed, every contiguous interval with 21 to 1,256 return steps is scored. That gives 764,466 intervals per seed and **7,644,660 paired comparisons** across ten seeds. Model paths, dates and overlapping windows are reused. These are not millions of independent experiments.
-- Following the [source method](https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/blob/49b129a8b2171e96af39aaea71e4a7e07653fd34/run_experiment.py#L789-L865), the first daily return in each interval is zero. Sharpe is mean return divided by sample standard deviation, multiplied by √252, with zero risk-free rate. A zero standard deviation makes the comparison undefined. Absolute differences below 1e−12 are ties. No such ties or undefined pairs occurred in this dataset.
-- `score` uses a direct two-pass calculation. `sweep` updates the mean and sum of squared deviations from each possible start using Welford's algorithm. Decomposing by seed lets workers share no mutable state. Both serial and parallel variants run the same kernel. All per-seed, per-horizon counts and sums are compared after each timed run.
-- On Windows x64, Node 22.19.0, Intel Core 7 240H, [nine alternating warm trials](measurement.json) had medians of 98.384 ms serial and 36.001 ms with five workers, or **2.73×**. Timings include worker messaging and transfer of results. They exclude file parsing, worker startup, verification and final aggregation. There is no claim about training speed or real-time execution.
+## Benchmark
 
-## Interpretation and provenance
+On Windows x64, Node 22.19.0, Intel Core 7 240H, [nine alternating warm trials](measurement.json) of the 7,644,660-comparison sweep had medians of 98.384 ms serial and 36.001 ms with five workers (2.73×). Timings include worker messaging and result transfer; they exclude file parsing, worker startup, verification and final aggregation. Serial and parallel results must be identical. This measures the original sweep, not the map in your browser, which reports its own time on the page.
 
-The original full-period comparison had MPS ahead in three of ten seeds. The [original paired-seed bootstrap interval](data/primary_inference.json) was −0.113 to +0.045 and includes zero. Changing the displayed interval does not refit the agents. Only the original interval has the stated uncertainty estimate. The exploratory sweep reuses the same historical observations and cannot predict future performance.
+## Limits
 
-The 30 runs and their comparisons come from Aarav Nagar's earlier study. OpenAI Codex wrote this separate audit, its scoring code, tests and documentation. Antigravity helped publish it. The existing study's data and results have not been changed. This is an educational software artifact. It provides no investment advice.
+Windows overlap heavily and come from ten seeds in one stretch of one market, so shares describe this sample and are not probabilities. Re-scoring other dates does not retrain any agent. Only the original full-period comparison has the stated uncertainty estimate.
+
+## Licence
+
+MIT. The vendored [Archivo](https://github.com/Omnibus-Type/Archivo) font is under the [SIL Open Font License](docs/fonts/OFL.txt).
