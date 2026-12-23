@@ -182,9 +182,12 @@ try:
                 evil = 'x,"<img src=x onerror=alert(1)>"\n' + '1,2\n2,3\n' * 30
                 page.set_input_files('#file', {'name': 'e.csv', 'mimeType': 'text/csv', 'buffer': evil.encode()})
                 expect(page.locator('#fileSays')).to_contain_text('Loaded 60 days')
-                assert page.locator('main img').count() == 0
+                assert page.locator('main img:not(#ghost)').count() == 0
                 page.set_input_files('#file', {'name': 'b.csv', 'mimeType': 'text/csv', 'buffer': b'a,b\n1,2\n'})
                 expect(page.locator('#fileSays')).to_contain_text('At least 40')
+                page.click('#sample')
+                expect(page.locator('#fileSays')).to_contain_text('Loaded a sample')
+                expect(page.locator('#back')).to_be_visible()
                 page.click('#back')
                 expect(page.locator('#winner')).to_contain_text('by 0.037')
             context.close()

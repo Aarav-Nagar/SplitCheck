@@ -183,7 +183,9 @@ function drawOverlay() {
     const name = r.side > 0 ? (data.own ? data.names[1] + ' ahead' : 'MPS signal ahead')
       : (data.own ? data.names[0] + ' ahead' : 'Neural network ahead');
     const half = name.length * (w > 560 ? 5.2 : 4.2);
-    out += `<text class="on region" text-anchor="middle" x="${clamp(X(r.s), x + half, x + w - half)}" y="${Y(r.e) + 6}">${escape(name)}</text>`;
+    // Step aside when the chosen point sits on the name.
+    const rx = clamp(X(r.s), x + half, x + w - half), dy = Y(end) - Y(r.e), near = Math.abs(X(start) - rx) < half + 16 && Math.abs(dy) < 26;
+    out += `<text class="on region" text-anchor="middle" x="${rx}" y="${Y(r.e) + 6 + (near ? dy + (dy > 0 ? -32 : 32) : 0)}">${escape(name)}</text>`;
   }
   if (claim) {
     // Every window of the same length lies on one line parallel to the diagonal.
@@ -292,8 +294,9 @@ function render() {
   el('from').value = start; el('to').value = end;
   el('from').setAttribute('aria-valuetext', day(start)); el('to').setAttribute('aria-valuetext', day(end));
   el('fromText').textContent = day(start); el('toText').textContent = day(end);
-  el('fill').style.left = 100 * start / last() + '%';
-  el('fill').style.width = 100 * (end - start) / last() + '%';
+  // The two handles sit side by side, so they never cover each other on a short window.
+  el('fill').style.left = `calc((100% - 22px) * ${start / last()})`;
+  el('fill').style.width = `calc((100% - 22px) * ${(end - start) / last()} + 22px)`;
   for (const [i, button] of [...el('spots').children].entries())
     button.setAttribute('aria-pressed', String(spots[i].start === start && spots[i].end === end));
   const seeds = data.pairs.length > 1;
@@ -489,6 +492,7 @@ async function show(next) {
   }));
   paintImage();
   el('busy').hidden = true;
+  el('ghost').hidden = true;
   layout();
   if (!drawn) { el('paint').classList.add('print'); drawn = true; }
   const total = rows.reduce((s, r) => s + r.count, 0);
@@ -532,6 +536,15 @@ el('file').addEventListener('change', async () => {
     el('fileSays').textContent = 'Could not load that file. ' + error.message;
   }
   el('file').value = '';
+});
+// A real pair from the study's first run, in the same form as anyone's own file.
+el('sample').addEventListener('click', async () => {
+  const [plain, , mps] = research.paths[0];
+  const parsed = tools.parseCsv('date,Plain bot,MPS bot\n' + research.dates.map((d, i) => `${d},${plain[i]},${mps[i]}`).join('\n'));
+  await show({dates: parsed.dates, pairs: [parsed.values], base: null, names: parsed.names, short: parsed.names, own: true});
+  el('fileSays').textContent = 'Loaded a sample: the plain bot and the MPS bot from training run 0 of the study.';
+  history.replaceState(null, '', location.pathname + location.search);
+  el('top').scrollIntoView();
 });
 el('back').addEventListener('click', async () => {
   await show(study);
