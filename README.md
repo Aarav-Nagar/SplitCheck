@@ -1,5 +1,7 @@
 # SplitCheck
 
+**[Interactive test](https://aarav-nagar.github.io/SplitCheck/stress.html)** · Hold the test length fixed and find the first date shift that flips the winner. Share either window. Added December 28 with OpenAI Codex.
+
 **Pick the right dates and the losing model can look like the winner. SplitCheck shows how.**
 
 [**Open the site**](https://aarav-nagar.github.io/SplitCheck/) · [Watch the 2:31 demo](https://youtu.be/E-s-AH3_2eI) · [Full details](DETAILS.md)

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SplitCheck | Date stress test</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;line-height:1.5;font-family:system-ui,sans-serif;color:#172f38;background:#f6f4ec}
+main{max-width:760px;padding:clamp(18px,4vw,42px);margin:4vh auto}
+h1{font:normal clamp(30px,5vw,48px)/1.07 Georgia,serif;margin:.6em 0}
+button,select,input{font:inherit;padding:10px;border:1px solid currentColor;background:white;color:inherit;max-width:100%}
+button,select{cursor:pointer}a{color:inherit;text-underline-offset:4px}button:hover,button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+footer{margin-top:24px;font-size:.86rem;border-top:1px solid;padding-top:14px}small{font:700 .8rem monospace;letter-spacing:.07em}
+
+body{background:#fbf5df;color:#192c56}main{border-top:6px double #192c56}input{width:100%;accent-color:#1540c4}
+#strip{display:flex;height:44px;gap:0;margin:12px 0}i{flex:1;background:#aba89b}i[data-s="1"]{background:#1540c4}i[data-s="-1"]{background:#d68a00}
+#read{font:1.3rem/1.4 Georgia,serif}output{font-weight:bold}a{display:inline-block;padding:6px 0}
+
+</style><main><script src="snapshot.js"></script><script src="kernel.js"></script><small>SPLITCHECK / REPLICATION DESK</small>
+<h1>How far must the dates move to flip the winner?</h1>
+<p>Hold the length fixed. Slide the start date and check every later window, one trading day at a time, until the other signal leads.</p>
+<label>Window <select id="length"><option>63</option><option>126</option><option>252</option></select> trading days</label>
+<p><label>Start on <output id="date"></output><input type="range" min="0" value="0" id="start"></label></p>
+<small>BLUE · MPS &nbsp; OCHRE · NEURAL NETWORK &nbsp; GREY · TIE OR UNRANKED</small>
+<div id="strip"></div><div id="read" role="status"></div>
+<p>Each stripe is one window, starting with your choice and continuing at least to the first reversal when one exists. Compare the mean Sharpe ratio across ten paired runs. Overlapping windows share data, so these are not independent trials or a forecast. The full-period 95% interval for the mean gap includes zero (−0.113 to +0.045). Neither signal is a proven winner.</p>
+<footer>Built with AI assistance. <a href="./">Open SplitCheck</a></footer></main>
+<script type="module">
+
+const $=id=>document.getElementById(id), dates=research.dates;
+const params=new URLSearchParams(location.search);
+if(['63','126','252'].includes(params.get('days'))) $('length').value=params.get('days');
+$('start').max=dates.length-1-Number($('length').value);
+$('start').value=Math.max(0,dates.indexOf(params.get('from')));
+const map=splitKernel().windowMap(research.paths.map(([,a,b])=>[a,b]),63);
+function render(){
+ const len=+$('length').value, last=dates.length-1-len;
+ $('start').max=last;
+ const start=+$('start').value;
+ $('date').textContent=dates[start];
+
+ const gap=i=>map.gap[i*map.days+i+len];
+ const side=i=>gap(i)>=1e-12?1:gap(i)<=-1e-12?-1:0;
+ const lead=i=>(side(i)===1?'MPS':'Neural network')+' leads by '+Math.abs(gap(i)).toPrecision(3)+' Sharpe';
+ const first=side(start);
+ let flip;
+ $('strip').replaceChildren();
+ for(let i=start;i<=last;i++){
+   const s=side(i);
+   const bar=document.createElement('i');bar.dataset.s=s;bar.title=dates[i];$('strip').append(bar);
+   if(first*s<0 && flip===undefined){flip=i;bar.style.minWidth='4px'}
+   if(i-start>=30 && (flip!==undefined||!first))break;
+ }
+ const link=i=>'<a href="./#from='+dates[i]+'&to='+dates[i+len]+'">'+dates[i]+' to '+dates[i+len]+'</a>';
+ $('read').innerHTML=link(start)+' · '+(first?lead(start):'No outright leader')+(first?'<br>'+(flip===undefined?'No later reversal in this sample.':'First reversal after '+(flip-start)+' trading day'+(flip-start===1?'':'s')+' · '+link(flip)+' · '+lead(flip)):'');
+}
+function saveWindow(){
+ history.replaceState(null,'','?days='+$('length').value+'&from='+dates[$('start').value]);
+}
+$('length').onchange=()=>{render();saveWindow()};
+$('start').oninput=render;
+$('start').onchange=saveWindow;
+render();
+
+</script></html>
