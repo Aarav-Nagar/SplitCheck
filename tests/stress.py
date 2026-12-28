@@ -1,0 +1,50 @@
+"""Run with python tests/stress.py from this checkout."""
+import csv
+import os
+from pathlib import Path
+import subprocess
+
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+server = subprocess.Popen(['node', 'serve.mjs'], cwd=root, env={**os.environ, 'PORT': '4215'}, stdout=subprocess.PIPE)
+try:
+    with sync_playwright() as playwright:
+        exe = Path(os.environ.get('LOCALAPPDATA', '')) / 'ms-playwright/chromium-1255/chrome-win64/chrome.exe'
+        browser = playwright.chromium.launch(**({'executable_path': str(exe)} if exe.exists() else {}))
+        page = browser.new_page(viewport={'width': 320, 'height': 850})
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto('http://127.0.0.1:4215/stress.html')
+
+        page.click('#rare')
+        expect(page.locator('#counts')).to_contain_text('MPS leads in 1, the neural network in 300,')
+        page.select_option('#floor','0.05')
+        expect(page.locator('#material')).to_contain_text('too small')
+        expected = page.inner_text('#read')
+        page.reload()
+        expect(page.locator('#length')).to_have_value('956')
+        assert page.inner_text('#read') == expected
+        expect(page.locator('#floor')).to_have_value('0.05')
+        for length in [956, 63, 126, 252]:
+            page.select_option('#length', str(length))
+            with page.expect_download() as download:
+                page.click('#export')
+            with download.value.path().open() as stream:
+                rows = list(csv.DictReader(stream))
+            assert len(rows) == 1257 - length
+            assert all(row['minimum_gap']=='0.05' for row in rows)
+            chosen, = [i for i, row in enumerate(rows) if row['marker'] == 'selected']
+            assert rows[chosen]['from'] == page.inner_text('#date')
+            assert all(int(row['mps_pair_wins']) + int(row['ann_pair_wins']) <= 10 for row in rows)
+            gaps = [float(row['mean_sharpe_mps_minus_ann']) for row in rows]
+            first = next((i for i in range(chosen + 1, len(rows)) if gaps[chosen] * gaps[i] < 0), None)
+            assert [i for i, row in enumerate(rows) if row['marker'] == 'first_reversal'] == ([] if first is None else [first])
+
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert not errors, errors
+        browser.close()
+        print('PASS', Path(__file__).stem)
+finally:
+    server.terminate()
+    server.wait(timeout=10)

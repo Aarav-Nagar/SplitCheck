@@ -1,6 +1,6 @@
 # SplitCheck
 
-**[Interactive test](https://aarav-nagar.github.io/SplitCheck/stress.html)** · Hold the test length fixed and find the first date shift that flips the winner. Share either window. Added December 28 with OpenAI Codex.
+**[Interactive test](https://aarav-nagar.github.io/SplitCheck/stress.html)** · Find the lone MPS win among 301 overlapping windows of 956 trading days. Check the training seeds and download every window as a CSV. Added December 28 with OpenAI Codex.
 
 **Pick the right dates and the losing model can look like the winner. SplitCheck shows how.**
 
