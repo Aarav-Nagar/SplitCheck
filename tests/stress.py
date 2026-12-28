@@ -19,7 +19,15 @@ try:
 
         page.click('#rare')
         expect(page.locator('#counts')).to_contain_text('MPS leads in 1, the neural network in 300,')
+        expect(page.locator('#nearest')).to_contain_text('earlier')
+        expect(page.locator('#verdict')).to_contain_text('1 of 301')
+        deltas = [float(line.split()[-1]) for line in page.text_content('#omissions').splitlines()]
+        assert len(deltas)==10 and min(deltas)<0<max(deltas)
+        assert f'{sum(d>0 for d in deltas)} of 10' in page.inner_text('#verdict')
+        print(page.inner_text('#verdict'), page.inner_text('#nearest'))
         page.select_option('#floor','0.05')
+        expect(page.locator('#verdict')).to_contain_text('Withhold')
+        expect(page.locator('#nearest')).to_be_empty()
         expect(page.locator('#material')).to_contain_text('too small')
         expected = page.inner_text('#read')
         page.reload()
@@ -38,6 +46,9 @@ try:
             assert rows[chosen]['from'] == page.inner_text('#date')
             assert all(int(row['mps_pair_wins']) + int(row['ann_pair_wins']) <= 10 for row in rows)
             gaps = [float(row['mean_sharpe_mps_minus_ann']) for row in rows]
+            other = [i for i,d in enumerate(gaps) if abs(d)>=0.05 and abs(gaps[chosen])>=0.05 and gaps[chosen]*d<0]
+            marked = [i for i,row in enumerate(rows) if row['closest_counterexample']=='1']
+            assert marked == ([min(other,key=lambda i:abs(i-chosen))] if other else [])
             first = next((i for i in range(chosen + 1, len(rows)) if gaps[chosen] * gaps[i] < 0), None)
             assert [i for i, row in enumerate(rows) if row['marker'] == 'first_reversal'] == ([] if first is None else [first])
 
