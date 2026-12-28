@@ -17,11 +17,26 @@ try:
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto('http://127.0.0.1:4215/stress.html')
 
+        # Opens on the lone win. The ruling stays hidden until the reader makes a call.
+        opening = page.text_content('#read')
+        expect(page.locator('#answer')).to_be_hidden()
+        rulings = {'hold': 'Withhold it', 'dates': 'only with the dates', 'count': 'with the count'}
+        for n, right in enumerate(rulings, 1):
+            page.click(f'#claims button:nth-child({n})')
+            expect(page.locator('#answer')).to_be_hidden()
+            for choice in rulings:
+                page.click(f'[data-call={choice}]')
+                expect(page.locator('#ruling')).to_contain_text(rulings[right])
+                expect(page.locator('#ruling')).to_contain_text('Same as ours' if choice == right else 'We disagree')
+            assert page.locator('#runs i').count() == 11
         page.click('#rare')
+        assert page.text_content('#read') == opening
+        page.click('[data-call=hold]')
         expect(page.locator('#counts')).to_contain_text('MPS leads in 1, the neural network in 300,')
         expect(page.locator('#nearest')).to_contain_text('earlier')
         expect(page.locator('#verdict')).to_contain_text('1 of 301')
         deltas = [float(line.split()[-1]) for line in page.text_content('#omissions').splitlines()]
+        assert [line.split()[2] for line in page.text_content('#omissions').splitlines()] == [str(n) for n in range(10)]
         assert len(deltas)==10 and min(deltas)<0<max(deltas)
         assert f'{sum(d>0 for d in deltas)} of 10' in page.inner_text('#verdict')
         print(page.inner_text('#verdict'), page.inner_text('#nearest'))
