@@ -27,8 +27,8 @@ blockquote[data-s="1"]{background:#dce5fc}blockquote[data-s="-1"]{background:#fc
 .call{display:grid;gap:8px;margin-top:10px}.call button{min-height:46px;text-align:left;padding:8px 14px;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper);font-weight:700;box-shadow:0 2px 0 rgb(20 26 36/.35)}
 .call button:not([aria-pressed=true]):hover{background:var(--cream)}.call [aria-pressed=true]{background:var(--ink);color:#fbf5e6}
 #answer{border-top:2px solid var(--ink);margin-top:16px;padding-top:14px}#ruling{font-weight:800;font-size:21px;line-height:1.2;margin-bottom:6px}#nearest{margin-top:8px}
-.plot{position:relative;margin-top:26px}.plot svg{display:block;width:100%;height:170px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1px no-repeat,var(--cream)}
-.plot b{position:absolute;left:8px;font-size:14px;background:rgb(255 253 248/.8);padding:0 4px}.up{top:6px;color:var(--blue)}.down{bottom:6px;color:#7a5200}
+.plot{position:relative;margin-top:26px}.plot svg{display:block;width:100%;height:190px;background:var(--cream)}
+.plot b{position:absolute;left:8px;font-size:14px;background:rgb(255 253 248/.8);padding:0 4px}.up{top:6px;color:var(--blue)}.down{bottom:28px;color:#7a5200}
 #pin{position:absolute;top:-14px;width:3px}#pin::before{content:"";position:absolute;left:-9.5px;top:-6px;border:8px solid transparent;border-top:12px solid var(--ink)}
 .ends{display:flex;justify-content:space-between;font-size:15px;color:var(--soft);margin-top:4px}
 #start{width:100%;height:30px;accent-color:var(--ink);margin:4px 0}
@@ -40,7 +40,7 @@ blockquote[data-s="1"]{background:#dce5fc}blockquote[data-s="-1"]{background:#fc
 .small{font-size:15px;color:var(--soft)}.links{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}
 details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summary{cursor:pointer;font-weight:700}details p{margin-top:8px}pre{font:inherit;margin:8px 0 0;overflow-x:auto}
 @media(min-width:821px){.desk>.plate{position:sticky;top:14px}}
-@media(max-width:820px){main{padding:18px 14px 30px}header{padding:6px 14px}.claims,.desk{grid-template-columns:minmax(0,1fr)}.claims{gap:7px}.claims button{padding:8px 11px}.plate{padding:14px}.plot svg{height:140px}}
+@media(max-width:820px){main{padding:18px 14px 30px}header{padding:6px 14px}.claims,.desk{grid-template-columns:minmax(0,1fr)}.claims{gap:7px}.claims button{padding:8px 11px}.plate{padding:14px}.plot svg{height:160px}}
 </style></head><body>
 <header><a class="brand" href="./"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26L3 29z" fill="#ffb000"/><path d="M3 16V3h13z" fill="#1540c4"/></svg>SplitCheck</a><a href="./#own">Check your own data</a></header>
 <main><script src="snapshot.js"></script><script src="kernel.js"></script>
@@ -51,10 +51,10 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 <blockquote id="quote"></blockquote><p class="dates" id="when"></p>
 <h2>Your call, editor</h2>
 <div class="call" id="call"><button type="button" data-call="hold">Withhold it</button><button type="button" data-call="dates">Print it, with the dates in the headline</button><button type="button" data-call="count">Print it, with the win count beside it</button></div>
-<div id="answer" role="status" hidden><p id="ruling"></p><p id="verdict"></p><p id="nearest"></p></div>
+<div id="answer" role="status" hidden><p id="ruling"></p><p id="verdict"></p><p id="nearest"></p><p class="small" style="margin-top:8px">Over all five years, neither bot is a proven winner: the 95% interval for the average gap runs from −0.113 to +0.045 Sharpe, which includes zero. We suggest the win count only when at least 95% of start dates agree and dropping any one pair keeps the same winner. This is our editorial rule.</p></div>
 </section>
 <div><section class="plate"><h2>Move the dates. Does the winner hold?</h2>
-<p class="small">Same length of test, every possible start date. Bars up: MPS ahead. Bars down: network ahead.</p>
+<p class="small">Same length of test, every possible start date. Bars show how big the lead is. The band below them shows who leads, however small the gap.</p>
 <div class="plot"><b class="up">MPS ahead</b><b class="down">Neural network ahead</b><div id="strip" aria-hidden="true"></div><div id="pin"></div></div>
 <label><span class="ends"><span id="firstDate"></span><span id="lastDate"></span></span><input type="range" min="0" value="0" id="start" aria-label="Start date"></label>
 <p><b>Start <output id="date"></output></b></p>
@@ -67,11 +67,11 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 <p class="links"><a id="export" href="#" download>Download every window (CSV)</a><a id="share" href="#">Link to this test</a></p>
 <details><summary>Drop one pair at a time</summary><p>The mean gap that remains after leaving out each pair. Above zero favors MPS.</p><pre id="omissions"></pre></details>
 <details><summary>How the ruling works</summary>
-<p>Withhold when the gap misses your cutoff, or when more start dates favor the other bot than this one. Suggest the count only when at least 95% of start dates agree and the lead survives dropping any one pair. Everything between needs its dates. That 95% line is our editorial rule, not a significance test. Overlapping windows share data, so they are not independent trials.</p>
-<p>Over the full period, the 95% interval for the mean gap runs from −0.113 to +0.045. It includes zero, so neither bot is a proven winner.</p></details>
+<p>Withhold when the gap misses your cutoff, or when more qualifying start dates favor the other bot than this one. Suggest the count only when at least 95% of start dates agree and the lead survives dropping any one pair. Everything between needs its dates. That 95% line is our editorial rule, not a significance test. Overlapping windows share data, so they are not independent trials.</p>
+</details>
 <details><summary>How the gap is measured</summary>
 <p>The Sharpe ratio is return per unit of ups and downs. MPS means matrix product state. We pair each MPS run with the neural network run that shares its training seed, start the window with a zero return, then use daily percentage changes: mean return divided by sample standard deviation, times √252, with a zero risk-free rate. We average the ten differences. Gaps below 10⁻¹² count as ties.</p>
-<p><a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">Original runs</a> · <a href="https://github.com/Aarav-Nagar/SplitCheck/blob/main/map.mjs">Scoring code</a></p></details></section>
+<p><a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">Original runs</a> · <a href="https://github.com/Aarav-Nagar/SplitCheck/blob/54678030698bf731b29ccf034e2b9a118985bf41/map.mjs">Scoring code</a></p></details></section>
 <p class="small" style="margin-top:18px">Built with AI assistance. Research on past data, not a forecast or trading advice.</p></main>
 <script type="module">
 
@@ -93,7 +93,7 @@ const strongest=(len,sign)=>{let at=0;for(let i=0;i<dates.length-len;i++)if(sign
 const cases=[[956,strongest(956,1)],[126,strongest(126,-1)],[956,strongest(956,-1)]];
 cases.forEach(([len,at],n)=>{
  const b=document.createElement('button'),g=map.gap[index(at,len)];b.type='button';if(!n)b.id='rare';
- b.innerHTML=(g>0?'MPS':'Neural network')+' wins by '+Math.abs(g).toPrecision(2)+'<span>'+len+' trading days from '+long(dates[at])+'</span>';
+ b.innerHTML=(g>0?'MPS':'Neural network')+' wins by '+Math.abs(g).toPrecision(2)+' Sharpe<span>'+len+' trading days from '+long(dates[at])+'</span>';
  b.onclick=()=>{$('length').value=len;$('start').max=dates.length-1-len;$('start').value=at;$('floor').value='0';call=undefined;render();saveWindow()};
  $('claims').append(b);
 });
@@ -113,10 +113,10 @@ function render(){
  const strip=$('strip');
  if(selected?.len!==len){
    let peak=0,up='',down='';
+   // Bars are to scale. The band marks the leader even when its bar is too short to see.
    for(let i=0;i<=last;i++)peak=Math.max(peak,Math.abs(gap(i))||0);
-   // A sliver stays visible even when the lead is tiny.
-   for(let i=0;i<=last;i++)if(side(i)){const h=Math.max(7,48*Math.abs(gap(i))/peak),bar='M'+i+' 50v'+(-side(i)*h)+'h1v'+side(i)*h+'z';side(i)>0?up+=bar:down+=bar}
-   strip.innerHTML='<svg viewBox="0 0 '+(last+1)+' 100" preserveAspectRatio="none"><path d="'+up+'" fill="#1540c4"/><path d="'+down+'" fill="#f4aa00"/></svg>';
+   for(let i=0;i<=last;i++)if(side(i)){const h=48*Math.abs(gap(i))/peak,bar='M'+i+' 50v'+(-side(i)*h)+'h1v'+side(i)*h+'zM'+i+' 106h1v12h-1z';side(i)>0?up+=bar:down+=bar}
+   strip.innerHTML='<svg viewBox="0 0 '+(last+1)+' 118" preserveAspectRatio="none"><path d="M0 49.7H'+(last+1)+'v.6H0z" fill="#141a24"/><path d="'+up+'" fill="#1540c4"/><path d="'+down+'" fill="#f4aa00"/></svg>';
    $('firstDate').textContent=long(dates[0]);$('lastDate').textContent=long(dates[last]);
  }
  $('pin').style.left='calc('+100*(start+.5)/(last+1)+'% - 1.5px)';
@@ -150,8 +150,9 @@ function render(){
  $('omissions').textContent=pairs.map((p,i)=>'without run '+p.seed+'    '+(Number.isFinite(omitted[i])?omitted[i].toFixed(6):'unranked')).join('\n');
  const rule=!qualifies(start)||same<opposite?'hold':same>=.95*(last+1)&&stable===pairs.length?'count':'dates';
  $('verdict').textContent=!qualifies(start)?'Withhold the win. These dates do not establish a lead at this cutoff.':
-   NAME[first]+' leads in '+same+' of '+(last+1)+' windows. The other bot leads in '+opposite+'. On these dates the lead survives dropping one pair in '+stable+' of '+pairs.length+' tries.';
- const say={hold:'Withhold it. '+(qualifies(start)?'Most other start dates pick the other bot.':'The gap is too small to call.'),dates:'Print it only with the dates. Move them and the winner can change.',count:'Print it with the count. Almost every start date agrees, though it is still not proof.'}[rule];
+   (floor?'At a minimum gap of '+floor.toFixed(2)+' Sharpe, ':'With any lead counted, ')+
+   NAME[first]+' leads in '+same+' of '+(last+1)+' windows. The other bot leads in '+opposite+'. '+(last+1-same-opposite)+' windows have no qualifying lead. On these dates the lead survives dropping one pair in '+stable+' of '+pairs.length+' tries.';
+ const say={hold:'Withhold it. '+(qualifies(start)?'Among windows that clear your cutoff, more favor the other bot.':'The gap is too small to call.'),dates:'Print it only with the dates. Move them and the winner can change.',count:'Print it with the count. Almost every start date agrees, though it is still not proof.'}[rule];
  $('answer').hidden=!call;$('ruling').textContent=(call===rule?'Same as ours: ':'We disagree: ')+say;
  for(const b of $('call').children)b.setAttribute('aria-pressed',b.dataset.call===call);
  [...$('claims').children].forEach((b,n)=>b.setAttribute('aria-pressed',cases[n][0]===len&&cases[n][1]===start));
@@ -168,7 +169,7 @@ function render(){
  const vote=i=>{
    const k=index(i,len), n=Math.max(map.mps[k],map.ann[k]);
    const support=side(i)>0?map.mps[k]:map.ann[k];
-   return side(i) ? support+' of '+map.seeds+' pairs favour the mean leader'+(n>support?' (the majority goes the other way)':'') : 'No outright leader';
+   return side(i) ? support+' of '+map.seeds+' pairs favor the mean leader'+(n>support?' (the majority goes the other way)':'') : 'No outright leader';
  };
  $('agreement').textContent='Selected window: '+vote(start)+'.'+(flip===undefined?'':' At reversal: '+vote(flip)+'.');
 
