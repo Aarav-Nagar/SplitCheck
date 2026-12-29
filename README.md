@@ -1,6 +1,6 @@
 # SplitCheck
 
-**[Interactive test](https://aarav-nagar.github.io/SplitCheck/stress.html)** · Three true headlines from one experiment. Move the dates, check the ten runs, then decide whether to withhold it, print it with its dates, or print it with the win count. Added December 28 with OpenAI Codex.
+**[Interactive test](https://aarav-nagar.github.io/SplitCheck/stress.html)** · Three true headlines from one experiment. Move the dates, compare against Base FinRL as well as ANN, check the 21-day block bootstrap 95% CI, White's Reality Check data-snooping p-value, split-half out-of-sample stability, and the ten runs, then decide whether to withhold it, print it with its dates, or print it with the win count. Added December 28 with OpenAI Codex.
 
 **Pick the right dates and the losing model can look like the winner. SplitCheck shows how.**
 

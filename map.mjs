@@ -119,3 +119,141 @@ export function parseCsv(text, {minRows = 40, maxRows = 3000} = {}) {
   const names = header ? header.slice(-2).map(n => n.slice(0, 32) || 'Column') : ['Column 1', 'Column 2'];
   return {names, dates: width === 3 ? dates : values[0].map((_, i) => 'day ' + (i + 1)), values};
 }
+
+// First-half vs second-half out-of-sample split consistency within [start, end].
+export function halfSplit(pairs, start, end) {
+  const len = end - start;
+  if (len < 42) return null;
+  const mid = start + Math.floor(len / 2);
+  const sh = (arr, s, e) => {
+    const n = e - s;
+    let sum = 0;
+    for (let i = s + 1; i <= e; i++) sum += arr[i] / arr[i - 1] - 1;
+    const mean = sum / (n + 1);
+    let ss = mean * mean;
+    for (let i = s + 1; i <= e; i++) { const d = (arr[i] / arr[i - 1] - 1) - mean; ss += d * d; }
+    return ss > 0 ? Math.sqrt(252) * mean / Math.sqrt(ss / n) : NaN;
+  };
+  let first = 0, second = 0;
+  for (const [a, b] of pairs) {
+    first += sh(b, start, mid) - sh(a, start, mid);
+    second += sh(b, mid, end) - sh(a, mid, end);
+  }
+  return { first: first / pairs.length, second: second / pairs.length, mid };
+}
+
+// Cached full-series circular 21-day block bootstrap null distribution of max |Sharpe gap| over all windows of length len (White's Reality Check).
+export function realityNull(pairs, len, { block = 21, draws = 240, seed = 20261228 } = {}) {
+  const days = pairs[0][0].length, seeds = pairs.length;
+  const retA = [], retB = [];
+  let diffSum = 0;
+  for (let s = 0; s < seeds; s++) {
+    const a = pairs[s][0], b = pairs[s][1];
+    const ra = new Float64Array(days), rb = new Float64Array(days);
+    for (let i = 1; i < days; i++) {
+      ra[i] = a[i] / a[i - 1] - 1; rb[i] = b[i] / b[i - 1] - 1;
+      diffSum += rb[i] - ra[i];
+    }
+    retA.push(ra); retB.push(rb);
+  }
+  const meanDiff = diffSum / (seeds * (days - 1));
+  let rng = seed;
+  const rand = n => { rng = (rng * 16807) % 2147483647; return rng % n; };
+  const simMax = new Float64Array(draws);
+  const fullBlocks = Math.ceil((days - 1) / block), maxWins = days - len;
+  const simA = Array.from({ length: seeds }, () => new Float64Array(days));
+  const simB = Array.from({ length: seeds }, () => new Float64Array(days));
+  const pSumA = new Float64Array(days), pSqA = new Float64Array(days);
+  const pSumB = new Float64Array(days), pSqB = new Float64Array(days);
+  for (let d = 0; d < draws; d++) {
+    const starts = Array.from({ length: fullBlocks }, () => 1 + rand(days - 1));
+    let k = 1;
+    for (const b0 of starts) {
+      for (let j = 0; j < block && k < days; j++, k++) {
+        const src = 1 + ((b0 - 1 + j) % (days - 1));
+        for (let s = 0; s < seeds; s++) {
+          const centeredDiff = retB[s][src] - retA[s][src] - meanDiff;
+          simA[s][k] = retA[s][src];
+          simB[s][k] = retA[s][src] + centeredDiff;
+        }
+      }
+    }
+    const winGaps = new Float64Array(maxWins);
+    for (let s = 0; s < seeds; s++) {
+      const a = simA[s], b = simB[s];
+      for (let i = 1; i < days; i++) {
+        pSumA[i] = pSumA[i - 1] + a[i]; pSqA[i] = pSqA[i - 1] + a[i] * a[i];
+        pSumB[i] = pSumB[i - 1] + b[i]; pSqB[i] = pSqB[i - 1] + b[i] * b[i];
+      }
+      for (let st = 0; st < maxWins; st++) {
+        const en = st + len;
+        const sa = pSumA[en] - pSumA[st], qa = pSqA[en] - pSqA[st];
+        const sb = pSumB[en] - pSumB[st], qb = pSqB[en] - pSqB[st];
+        const ma = sa / (len + 1), mb = sb / (len + 1);
+        const va = (qa - 2 * ma * sa + (len + 1) * ma * ma) / len;
+        const vb = (qb - 2 * mb * sb + (len + 1) * mb * mb) / len;
+        if (va > 0 && vb > 0) winGaps[st] += Math.sqrt(252) * (mb / Math.sqrt(vb) - ma / Math.sqrt(va));
+      }
+    }
+    let mx = 0;
+    for (let st = 0; st < maxWins; st++) {
+      const g = Math.abs(winGaps[st] / seeds);
+      if (g > mx) mx = g;
+    }
+    simMax[d] = mx;
+  }
+  return Array.from(simMax);
+}
+
+// Within-window 21-day circular block bootstrap CI + p-value (paired across all 10 seeds simultaneously).
+export function blockBootstrap(pairs, start, end, nullDist = null, { block = 21, draws = 300, seed = 20261229 } = {}) {
+  const len = end - start, seeds = pairs.length;
+  const retA = [], retB = [];
+  for (let s = 0; s < seeds; s++) {
+    const a = pairs[s][0], b = pairs[s][1];
+    const ra = new Float64Array(len + 1), rb = new Float64Array(len + 1);
+    for (let i = 1; i <= len; i++) {
+      ra[i] = a[start + i] / a[start + i - 1] - 1;
+      rb[i] = b[start + i] / b[start + i - 1] - 1;
+    }
+    retA.push(ra); retB.push(rb);
+  }
+  const sharpe = (r) => {
+    let sum = 0;
+    for (let i = 1; i <= len; i++) sum += r[i];
+    const mean = sum / (len + 1);
+    let ss = mean * mean;
+    for (let i = 1; i <= len; i++) { const d = r[i] - mean; ss += d * d; }
+    return ss > 0 ? Math.sqrt(252) * mean / Math.sqrt(ss / len) : NaN;
+  };
+  let obs = 0;
+  for (let s = 0; s < seeds; s++) obs += sharpe(retB[s]) - sharpe(retA[s]);
+  obs /= seeds;
+  let rng = seed;
+  const rand = n => { rng = (rng * 16807) % 2147483647; return rng % n; };
+  const wGaps = new Float64Array(draws), blocksNeeded = Math.ceil(len / block);
+  const tmpA = new Float64Array(len + 1), tmpB = new Float64Array(len + 1);
+  for (let d = 0; d < draws; d++) {
+    const starts = Array.from({ length: blocksNeeded }, () => rand(len));
+    let tot = 0;
+    for (let s = 0; s < seeds; s++) {
+      const ra = retA[s], rb = retB[s];
+      let k = 1;
+      for (const b0 of starts) {
+        for (let j = 0; j < block && k <= len; j++, k++) {
+          const idx = 1 + ((b0 + j) % len);
+          tmpA[k] = ra[idx]; tmpB[k] = rb[idx];
+        }
+      }
+      tot += sharpe(tmpB) - sharpe(tmpA);
+    }
+    wGaps[d] = tot / seeds;
+  }
+  const sorted = [...wGaps].sort((a, b) => a - b);
+  const ci = [sorted[Math.floor(0.025 * draws)], sorted[Math.floor(0.975 * draws)]];
+  const le0 = wGaps.filter(g => g <= 0).length, ge0 = wGaps.filter(g => g >= 0).length;
+  const pointP = Math.min(1, (2 * Math.min(le0, ge0) + 1) / (draws + 1));
+  const cherryPickP = nullDist && nullDist.length
+    ? (nullDist.filter(v => v >= Math.abs(obs)).length + 1) / (nullDist.length + 1) : null;
+  return { obs, ci, pointP, cherryPickP };
+}

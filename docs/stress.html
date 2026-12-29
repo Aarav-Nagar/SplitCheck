@@ -55,15 +55,16 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 </section>
 <div><section class="plate"><h2>Move the dates. Does the winner hold?</h2>
 <p class="small">Same length of test, every possible start date. Bars show how big the lead is. The band below them shows who leads, however small the gap.</p>
-<div class="plot"><b class="up">MPS ahead</b><b class="down">Neural network ahead</b><div id="strip" aria-hidden="true"></div><div id="pin"></div></div>
+<div class="plot"><b class="up" id="upLabel">MPS ahead</b><b class="down" id="downLabel">Neural network ahead</b><div id="strip" aria-hidden="true"></div><div id="pin"></div></div>
 <label><span class="ends"><span id="firstDate"></span><span id="lastDate"></span></span><input type="range" min="0" value="0" id="start" aria-label="Start date"></label>
 <p><b>Start <output id="date"></output></b></p>
-<div class="set"><label>Trading days in the test<select id="length"><option>63</option><option>126</option><option>252</option><option>956</option></select></label>
+<div class="set"><label>Comparison<select id="pairMode"><option value="mps-ann">QINN-MPS vs ANN</option><option value="mps-base">QINN-MPS vs Base FinRL</option><option value="ann-base">ANN vs Base FinRL</option></select></label>
+<label>Trading days in the test<select id="length"><option>63</option><option>126</option><option>252</option><option>956</option></select></label>
 <label>Smallest gap that counts<select id="floor"><option value="0">Any lead</option><option>0.05</option><option>0.10</option></select></label></div>
 </section>
 <section class="plate"><h2>Did most runs agree?</h2><p class="small">Each bot was trained ten times. One bar per matched pair, on these dates.</p><div class="runs" id="runs"></div></section></div></div>
 <section class="plate" style="margin-top:22px"><h2>The full reading</h2>
-<p id="read" style="margin-top:10px"></p><p id="counts"></p><p id="agreement"></p><p id="material"></p>
+<p id="read" style="margin-top:10px"></p><p id="counts"></p><p id="agreement"></p><p id="material"></p><p id="robust" class="small" style="margin-top:8px"></p>
 <p class="links"><a id="export" href="#" download>Download every window (CSV)</a><a id="share" href="#">Link to this test</a></p>
 <details><summary>Drop one pair at a time</summary><p>The mean gap that remains after leaving out each pair. Above zero favors MPS.</p><pre id="omissions"></pre></details>
 <details><summary>How the ruling works</summary>
@@ -79,40 +80,59 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 const $=id=>document.getElementById(id), dates=research.dates;
 const params=new URLSearchParams(location.search);
 if(['63','126','252','956'].includes(params.get('days'))) $('length').value=params.get('days');
+if(['mps-ann','mps-base','ann-base'].includes(params.get('pair'))) $('pairMode').value=params.get('pair');
 $('start').max=dates.length-1-Number($('length').value);
 $('start').value=Math.max(0,dates.indexOf(params.get('from')));
 if(['0.05','0.10'].includes(params.get('floor'))) $('floor').value=params.get('floor');
 const kernel=splitKernel();
-const map=kernel.windowMap(research.paths.map(([,a,b])=>[a,b]),63);
-const totals=kernel.byLength(map);
+const MODES={
+  'mps-ann':{idx:[1,2],up:'MPS',down:'The neural network',shortDown:'Neural network'},
+  'mps-base':{idx:[0,2],up:'MPS',down:'Base FinRL',shortDown:'Base FinRL'},
+  'ann-base':{idx:[0,1],up:'ANN',down:'Base FinRL',shortDown:'Base FinRL'},
+};
+const nullCache=new Map();
+let activeMode, activePairs, map, totals, NAME, cases;
 const index=(i,len)=>i*map.days+i+len;
 let selected, call;
-const NAME={1:'MPS','-1':'The neural network'};
 const long=d=>new Date(d+'T00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-// Largest lead for one bot at a given length.
 const strongest=(len,sign)=>{let at=0;for(let i=0;i<dates.length-len;i++)if(sign*map.gap[index(i,len)]>sign*map.gap[index(at,len)])at=i;return at};
-const cases=[[956,strongest(956,1)],[126,strongest(126,-1)],[956,strongest(956,-1)]];
-cases.forEach(([len,at],n)=>{
- const b=document.createElement('button'),g=map.gap[index(at,len)];b.type='button';if(!n)b.id='rare';
- b.innerHTML=(g>0?'MPS':'Neural network')+' wins by '+Math.abs(g).toPrecision(2)+' Sharpe<span>'+len+' trading days from '+long(dates[at])+'</span>';
- b.onclick=()=>{$('length').value=len;$('start').max=dates.length-1-len;$('start').value=at;$('floor').value='0';call=undefined;render();saveWindow()};
- $('claims').append(b);
-});
+function setupMode(){
+ activeMode=$('pairMode').value;
+ const m=MODES[activeMode];
+ activePairs=research.paths.map(row=>[row[m.idx[0]],row[m.idx[1]]]);
+ map=kernel.windowMap(activePairs,63);
+ totals=kernel.byLength(map);
+ NAME={1:m.up,'-1':m.down};
+ $('upLabel').textContent=m.up+' ahead';
+ $('downLabel').textContent=m.shortDown+' ahead';
+ $('claims').replaceChildren();
+ cases=[[956,strongest(956,1)],[126,strongest(126,-1)],[956,strongest(956,-1)]];
+ cases.forEach(([len,at],n)=>{
+   const b=document.createElement('button'),g=map.gap[index(at,len)];b.type='button';if(!n)b.id='rare';
+   b.innerHTML=(g>0?m.up:m.shortDown)+' wins by '+Math.abs(g).toPrecision(2)+' Sharpe<span>'+len+' trading days from '+long(dates[at])+'</span>';
+   b.onclick=()=>{$('length').value=len;$('start').max=dates.length-1-len;$('start').value=at;$('floor').value='0';call=undefined;render();saveWindow()};
+   $('claims').append(b);
+ });
+ selected=undefined;
+ return cases;
+}
+setupMode();
 if(!params.has('days')){$('length').value=cases[0][0];$('start').max=dates.length-1-cases[0][0];$('start').value=cases[0][1]}
 function render(){
  const len=+$('length').value, last=dates.length-1-len;
  $('start').max=last;
  const start=+$('start').value;
  $('date').textContent=dates[start];
+ const m=MODES[activeMode];
 
  const gap=i=>map.gap[index(i,len)];
  const side=i=>gap(i)>=1e-12?1:gap(i)<=-1e-12?-1:0;
- const lead=i=>(side(i)===1?'MPS':'Neural network')+' leads by '+Math.abs(gap(i)).toPrecision(3)+' Sharpe';
+ const lead=i=>(side(i)===1?m.up:m.shortDown)+' leads by '+Math.abs(gap(i)).toPrecision(3)+' Sharpe';
  const link=i=>'<a href="./#from='+dates[i]+'&to='+dates[i+len]+'">'+dates[i]+' to '+dates[i+len]+'</a>';
  const first=side(start);
  let flip;
  const strip=$('strip');
- if(selected?.len!==len){
+ if(selected?.len!==len||selected?.mode!==activeMode){
    let peak=0,up='',down='';
    // Bars are to scale. The band marks the leader even when its bar is too short to see.
    for(let i=0;i<=last;i++)peak=Math.max(peak,Math.abs(gap(i))||0);
@@ -141,10 +161,17 @@ function render(){
    opposite++;
    if(nearest===undefined||Math.abs(i-start)<Math.abs(nearest-start))nearest=i;
  }
- const pairs=research.paths.map(([,a,b],seed)=>{
+ const pairs=activePairs.map(([a,b],seed)=>{
    const ann=score(a,start,start+len).sharpe,mps=score(b,start,start+len).sharpe;
    return {seed,delta:ann===null||mps===null?NaN:mps-ann};
  });
+ const nKey=activeMode+':'+len;
+ if(!nullCache.has(nKey))nullCache.set(nKey,kernel.realityNull(activePairs,len));
+ const boot=kernel.blockBootstrap(activePairs,start,start+len,nullCache.get(nKey));
+ const hs=kernel.halfSplit(activePairs,start,start+len);
+ const sgn=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(3);
+ $('robust').textContent='Dependency-aware 21-day block bootstrap 95% CI: ['+sgn(boot.ci[0])+', '+sgn(boot.ci[1])+'] (pointwise p='+boot.pointP.toFixed(3)+', across all '+len+'-day windows adjusted p='+boot.cherryPickP.toFixed(3)+').'+
+   (hs?' Split-half consistency: '+dates[start]+'–'+dates[hs.mid]+' ('+sgn(hs.first)+') vs '+dates[hs.mid]+'–'+dates[start+len]+' ('+sgn(hs.second)+')'+((first?first*hs.first>0&&first*hs.second>0:hs.first*hs.second>0)?' — holds in both halves.':(first&&hs.first*first<0&&hs.second*first<0?' — Simpson reversal: both halves favor the opposite model!':' — sign fails to hold across halves.')):'');
  const sum=pairs.reduce((s,p)=>s+p.delta,0);
  const omitted=pairs.map(p=>(sum-p.delta)/(pairs.length-1));
  const stable=omitted.filter(d=>first*d>=Math.max(floor,1e-12)).length;
@@ -165,16 +192,16 @@ function render(){
  $('answer').hidden=!call;$('ruling').textContent=(call===rule?'Same as ours: ':'We disagree: ')+say;
  for(const b of $('call').children)b.setAttribute('aria-pressed',b.dataset.call===call);
  [...$('claims').children].forEach((b,n)=>b.setAttribute('aria-pressed',cases[n][0]===len&&cases[n][1]===start));
- $('quote').dataset.s=first;$('quote').textContent=first?'“'+NAME[first]+' beats '+(first===1?'the neural network':'MPS')+'”':'No headline: the bots tie on these dates';
+ $('quote').dataset.s=first;$('quote').textContent=first?'“'+NAME[first]+' beats '+(first===1?m.down.toLowerCase().replace('base finrl','Base FinRL'):m.up)+'”':'No headline: the bots tie on these dates';
  $('when').textContent=long(dates[start])+' to '+long(dates[start+len])+', '+len+' trading days. '+(first?'Average lead: '+Math.abs(gap(start)).toPrecision(3)+' Sharpe, a score for return per unit of risk.':'');
  const most=Math.max(...pairs.map(p=>Math.abs(p.delta)||0))||1, mean=sum/pairs.length;
  const row=(name,d,c)=>{const w=49*Math.abs(d||0)/most;return '<span class="'+c+'">'+name+'</span><i style="--l:'+(d<0?50-w:50)+'%;--w:'+w+'%;--c:var(--'+(d<0?'gold':'blue')+')"></i><output class="'+c+'">'+(Number.isFinite(d)?(d>0?'+':d<0?'−':'')+(Math.abs(d)<.001?Math.abs(d).toPrecision(2):Math.abs(d).toFixed(3)):'none')+'</output>'};
  $('runs').innerHTML=pairs.map(p=>row('Run '+p.seed,p.delta,'')).join('')+row('Average',mean,'mean');
  $('nearest').innerHTML=!qualifies(start)?'':nearest===undefined?'No qualifying opposite lead in either direction.':
    'Closest counterexample: '+link(nearest)+' · '+lead(nearest)+' · '+Math.abs(nearest-start)+' trading day'+(Math.abs(nearest-start)===1?'':'s')+(nearest<start?' earlier.':' later.');
- selected={len,start,flip,last,reversal,floor,nearest};
+ selected={mode:activeMode,len,start,flip,last,reversal,floor,nearest};
  const {mps,ann,ties,count}=totals[len-map.min];
- $('counts').textContent='Of '+(last+1).toLocaleString('en-US')+' windows, MPS leads in '+mps+', the neural network in '+ann+', with '+ties+' tied and '+(last+1-count)+' unranked.';
+ $('counts').textContent='Of '+(last+1).toLocaleString('en-US')+' windows, '+m.up+' leads in '+mps+', '+m.shortDown.toLowerCase().replace('base finrl','Base FinRL').replace('neural network','the neural network')+' in '+ann+', with '+ties+' tied and '+(last+1-count)+' unranked.';
  const vote=i=>{
    const k=index(i,len), n=Math.max(map.mps[k],map.ann[k]);
    const support=side(i)>0?map.mps[k]:map.ann[k];
@@ -185,11 +212,12 @@ function render(){
  $('read').innerHTML=link(start)+' · '+(first?lead(start):'No outright leader')+(first?'<br>'+(flip===undefined?'No later reversal in this sample.':'First reversal after '+(flip-start)+' trading day'+(flip-start===1?'':'s')+' · '+link(flip)+' · '+lead(flip)):'');
 }
 function saveWindow(commit=true){
- const query='?days='+$('length').value+'&from='+dates[$('start').value]+($('floor').value==='0'?'':'&floor='+$('floor').value);
+ const query='?days='+$('length').value+'&from='+dates[$('start').value]+($('floor').value==='0'?'':'&floor='+$('floor').value)+($('pairMode').value==='mps-ann'?'':'&pair='+$('pairMode').value);
  if(commit)history.replaceState(null,'',query);
  $('share').href=query;
- $('export').download='splitcheck-'+selected.len+'-days-'+dates[selected.start]+'.csv';
+ $('export').download='splitcheck-'+$('pairMode').value+'-'+selected.len+'-days-'+dates[selected.start]+'.csv';
 }
+$('pairMode').onchange=()=>{setupMode();$('length').value=cases[0][0];$('start').max=dates.length-1-cases[0][0];$('start').value=cases[0][1];call=undefined;render();saveWindow()};
 $('floor').onchange=$('length').onchange=()=>{render();saveWindow()};
 $('call').onclick=e=>{const b=e.target.closest('button');if(b){call=b.dataset.call;render()}};
 $('export').onclick=()=>{

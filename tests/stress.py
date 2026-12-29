@@ -71,6 +71,14 @@ try:
             first = next((i for i in range(chosen + 1, len(rows)) if gaps[chosen] * gaps[i] < 0), None)
             assert [i for i, row in enumerate(rows) if row['marker'] == 'first_reversal'] == ([] if first is None else [first])
 
+        # Verify block bootstrap CI, split-half reversal note, and Base FinRL baseline switch
+        page.goto('http://127.0.0.1:4215/stress.html')
+        expect(page.locator('#robust')).to_contain_text('21-day block bootstrap 95% CI')
+        expect(page.locator('#robust')).to_contain_text('adjusted p=')
+        expect(page.locator('#robust')).to_contain_text('Simpson reversal: both halves favor the opposite model')
+        page.select_option('#pairMode', 'mps-base')
+        expect(page.locator('#downLabel')).to_contain_text('Base FinRL ahead')
+
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
         browser.close()

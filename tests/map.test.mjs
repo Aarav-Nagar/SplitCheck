@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {score, sweep, summarize} from '../engine.mjs';
 import {load} from '../source.mjs';
-import {windowMap, byLength, extremes, parseCsv} from '../map.mjs';
+import {windowMap, byLength, extremes, parseCsv, halfSplit, realityNull, blockBootstrap} from '../map.mjs';
 
 const {dates, paths, primary} = load();
 const map = windowMap(paths.map(([, a, b]) => [a, b]));
@@ -81,4 +81,16 @@ test('reads a two-column or dated CSV and explains what is wrong', () => {
   assert.throws(() => parseCsv(body(() => '1,2,3,4')), /4 columns/);
   assert.throws(() => parseCsv(body(i => i === 7 ? '1,-2' : '1,2')), /Line 8/);
   assert.throws(() => parseCsv(body(() => '1,2', 3001)), /limit is 3000/);
+});
+
+test('blockBootstrap and halfSplit recover interval, White Reality Check p-value, and Simpson reversal', () => {
+  const bestStart = extremes(map, 1).longest.start;
+  const len = 956;
+  const nd = realityNull(paths.map(([, a, b]) => [a, b]), len, { draws: 120 });
+  const bb = blockBootstrap(paths.map(([, a, b]) => [a, b]), bestStart, bestStart + len, nd, { draws: 200 });
+  const hs = halfSplit(paths.map(([, a, b]) => [a, b]), bestStart, bestStart + len);
+  assert.ok(Math.abs(bb.obs - map.gap[at(bestStart, bestStart + len)]) < 1e-9);
+  assert.ok(bb.ci[0] < 0 && bb.ci[1] > 0);
+  assert.ok(bb.cherryPickP > 0.5);
+  assert.ok(hs.first < 0 && hs.second < 0);
 });
