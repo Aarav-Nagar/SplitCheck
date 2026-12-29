@@ -29,6 +29,10 @@ try:
                 expect(page.locator('#ruling')).to_contain_text(rulings[right])
                 expect(page.locator('#ruling')).to_contain_text('Same as ours' if choice == right else 'We disagree')
             assert page.locator('#runs i').count() == 11
+            if right == 'dates':
+                expect(page.locator('#ruling')).to_contain_text('Our publication rule requires 95%')
+            if right == 'count':
+                expect(page.locator('#ruling')).to_contain_text('These windows share market dates.')
         page.click('#rare')
         assert page.text_content('#read') == opening
         page.click('[data-call=hold]')

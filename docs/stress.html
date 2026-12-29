@@ -153,7 +153,15 @@ function render(){
  $('verdict').textContent=!qualifies(start)?'Withhold the win. These dates do not establish a lead at this cutoff.':
    (floor?'At a minimum gap of '+floor.toFixed(2)+' Sharpe, ':'With any lead counted, ')+
    NAME[first]+' leads in '+same+' of '+(last+1)+' windows. The other bot leads in '+opposite+'. '+(last+1-same-opposite)+' windows have no qualifying lead. On these dates the lead survives dropping one pair in '+stable+' of '+pairs.length+' tries.';
- const say={hold:'Withhold it. '+(qualifies(start)?'Among windows that clear your cutoff, more favor the other bot.':'The gap is too small to call.'),dates:'Print it only with the dates. Move them and the winner can change.',count:'Print it with the count. Almost every start date agrees, though it is still not proof.'}[rule];
+ const coverage=same/(last+1);
+ const whyDates=[];
+ if(coverage<.95)whyDates.push(`Only ${same} of ${last+1} start dates (${(100*coverage).toFixed(1)}%) support this lead. Our publication rule requires 95%.`);
+ if(stable<pairs.length)whyDates.push(`The lead holds in ${stable} of ${pairs.length} checks that each drop one matched pair.`);
+ const say={
+   hold:'Withhold it. '+(qualifies(start)?'Among windows that clear your cutoff, more favor the other bot.':'The gap is too small to call.'),
+   dates:'Print it only with the dates. '+whyDates.join(' '),
+   count:`Print it with the count. ${same} of ${last+1} start dates clear your cutoff in the same direction. These windows share market dates.`,
+ }[rule];
  $('answer').hidden=!call;$('ruling').textContent=(call===rule?'Same as ours: ':'We disagree: ')+say;
  for(const b of $('call').children)b.setAttribute('aria-pressed',b.dataset.call===call);
  [...$('claims').children].forEach((b,n)=>b.setAttribute('aria-pressed',cases[n][0]===len&&cases[n][1]===start));
