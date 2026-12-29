@@ -71,7 +71,8 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 </details>
 <details><summary>How the gap is measured</summary>
 <p>The Sharpe ratio is return per unit of ups and downs. MPS means matrix product state. We pair each MPS run with the neural network run that shares its training seed, start the window with a zero return, then use daily percentage changes: mean return divided by sample standard deviation, times √252, with a zero risk-free rate. We average the ten differences. Gaps below 10⁻¹² count as ties.</p>
-<p><a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">Original runs</a> · <a href="https://github.com/Aarav-Nagar/SplitCheck/blob/54678030698bf731b29ccf034e2b9a118985bf41/map.mjs">Scoring code</a></p></details></section>
+<p>The full-period interval resamples the ten paired training seeds 10,000 times on the same market period. It describes variation across those runs. The rolling windows show what happens when the dates change.</p>
+<p><a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">Original runs</a> · <a href="https://github.com/Aarav-Nagar/SplitCheck/blob/54678030698bf731b29ccf034e2b9a118985bf41/map.mjs">Scoring code</a> · <a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/blob/49b129a8b2171e96af39aaea71e4a7e07653fd34/scripts/summarize_final_evaluation.py#:~:text=def%20paired_seed_bootstrap">Interval calculation</a></p></details></section>
 <p class="small" style="margin-top:18px">Built with AI assistance. Research on past data, not a forecast or trading advice.</p></main>
 <script type="module">
 
