@@ -40,6 +40,9 @@ blockquote[data-s="1"]{background:#dce5fc}blockquote[data-s="-1"]{background:#fc
 .small{font-size:15px;color:var(--soft)}.links{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:14px}
 details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summary{cursor:pointer;font-weight:700}details p{margin-top:8px}pre{font:inherit;margin:8px 0 0;overflow-x:auto}
 @media(min-width:821px){.desk>.plate{position:sticky;top:14px}}
+#neighbor{border-top:1px solid var(--ink);margin-top:16px;padding-top:12px}
+#neighbor button{background:var(--ink);color:white;padding:10px 12px;border:0;border-radius:3px;cursor:pointer}
+#neighbor p{margin:5px 0 8px}
 @media(max-width:820px){main{padding:18px 14px 30px}header{padding:6px 14px}.claims,.desk{grid-template-columns:minmax(0,1fr)}.claims{gap:7px}.claims button{padding:8px 11px}.plate{padding:14px}.plot svg{height:160px}}
 </style></head><body>
 <header><a class="brand" href="./"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26L3 29z" fill="#ffb000"/><path d="M3 16V3h13z" fill="#1540c4"/></svg>SplitCheck</a><a href="./#own">Check your own data</a></header>
@@ -52,6 +55,12 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 <h2>Your call, editor</h2>
 <div class="call" id="call"><button type="button" data-call="hold">Withhold it</button><button type="button" data-call="dates">Print it, with the dates in the headline</button><button type="button" data-call="count">Print it, with the win count beside it</button></div>
 <div id="answer" role="status" hidden><p id="ruling"></p><p id="verdict"></p><p id="nearest"></p><p class="small" style="margin-top:8px">Over all five years, neither bot is a proven winner: the 95% interval for the average gap runs from −0.113 to +0.045 Sharpe, which includes zero. We suggest the win count only when at least 95% of start dates agree and dropping any one pair keeps the same winner. This is our editorial rule.</p></div>
+<div id="neighbor">
+<b>What if you started a few days earlier or later?</b>
+<p id="nearCounts" aria-live="polite"></p>
+<button type="button" id="tryShift" hidden></button>
+<p class="small">Up to five trading days each way, with both dates moved together. The windows overlap and share most of their data.</p>
+</div>
 </section>
 <div><section class="plate"><h2>Move the dates. Does the winner hold?</h2>
 <p class="small">Same length of test, every possible start date. Bars show how big the lead is. The band below them shows who leads, however small the gap.</p>
@@ -76,6 +85,8 @@ details{margin-top:14px;border-top:1px solid var(--rule);padding-top:12px}summar
 <p><a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/tree/49b129a8b2171e96af39aaea71e4a7e07653fd34/results/final">Original runs</a> · <a href="https://github.com/Aarav-Nagar/SplitCheck/blob/54678030698bf731b29ccf034e2b9a118985bf41/map.mjs">Scoring code</a> · <a href="https://github.com/Aarav-Nagar/QINN-FinRL-Evaluation/blob/49b129a8b2171e96af39aaea71e4a7e07653fd34/scripts/summarize_final_evaluation.py#:~:text=def%20paired_seed_bootstrap">Interval calculation</a></p></details></section>
 <p class="small" style="margin-top:18px">Built with AI assistance. Research on past data, not a forecast or trading advice.</p></main>
 <script type="module">
+import { nearby } from './nearby.js';
+let backTo = null;
 
 const $=id=>document.getElementById(id), dates=research.dates;
 const params=new URLSearchParams(location.search);
@@ -150,6 +161,30 @@ function render(){
  if(qualifies(start)){
    for(let i=start+1;i<=last;i++)if(qualifies(i)&&side(i)===-first){reversal=i;break}
  }
+ const local = nearby(start,last,gap,floor), c = local.counts;
+ const neighbor = local.reversal ?? local.different;
+ const movement = i => {
+   const d = Math.abs(i-start);
+   return d+' trading day'+(d===1?'':'s')+(i<start?' earlier':' later');
+ };
+ const summary = local.anchor===0 ? 'This start has no qualifying lead.' :
+   c[local.anchor]===local.size ? 'The same bot leads on every nearby start.' :
+   local.reversal!=null ? 'The lead flips '+movement(local.reversal)+'.' :
+   'Some shifts erase the lead. None reverse it.';
+ $('nearCounts').textContent=summary+' Of '+local.size+' other starts, '+m.up+' leads on '+
+   c[1]+', '+m.shortDown+' on '+c[-1]+', and '+c[0]+' have no qualifying lead.';
+ const jump=$('tryShift');
+ jump.hidden=neighbor==null && backTo==null;
+ if(!jump.hidden){
+   jump.textContent=backTo!=null?'Back to '+dates[backTo]:'Try '+movement(neighbor)+' · '+dates[neighbor];
+   jump.onclick=()=>{
+     const dest=backTo??neighbor;
+     backTo=backTo==null?start:null;
+     $('start').value=dest;
+     render(); saveWindow();
+     if(jump.hidden) $('start').focus({preventScroll:true});
+   };
+ }
  $('material').textContent=!qualifies(start)?'The starting gap is too small to call a leader at this cutoff.':
    reversal===undefined?'No later opposite lead clears this cutoff.':
    'First qualifying reversal: '+dates[reversal]+' to '+dates[reversal+len]+' · '+lead(reversal)+' ('+(reversal-start)+' trading days later).';
@@ -218,6 +253,11 @@ function saveWindow(commit=true){
  $('export').download='splitcheck-'+$('pairMode').value+'-'+selected.len+'-days-'+dates[selected.start]+'.csv';
 }
 $('pairMode').onchange=()=>{setupMode();$('length').value=cases[0][0];$('start').max=dates.length-1-cases[0][0];$('start').value=cases[0][1];call=undefined;render();saveWindow()};
+// A manual choice starts a new comparison. Keep the return trip for a button press.
+for(const id of ['length','floor','pairMode','start']) {
+  for(const event of ['input','change'])$(id).addEventListener(event,()=>{backTo=null});
+}
+$('claims').addEventListener('click',()=>{backTo=null},true);
 $('floor').onchange=$('length').onchange=()=>{render();saveWindow()};
 $('call').onclick=e=>{const b=e.target.closest('button');if(b){call=b.dataset.call;render()}};
 $('export').onclick=()=>{

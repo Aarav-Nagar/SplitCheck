@@ -38,6 +38,17 @@ try:
         page.click('[data-call=hold]')
         expect(page.locator('#counts')).to_contain_text('MPS leads in 1, the neural network in 300,')
         expect(page.locator('#nearest')).to_contain_text('earlier')
+        expect(page.locator('#nearCounts')).to_contain_text('lead flips 1 trading day')
+        original = page.url
+        initial = int(page.input_value('#start'))
+        page.click('#tryShift')
+        assert int(page.input_value('#start')) == initial - 1
+        assert 'days=956' in page.url and page.url != original
+        assert page.locator('#share').evaluate('a=>a.href') == page.url
+        expect(page.locator('#tryShift')).to_contain_text('Back to')
+        page.click('#tryShift')
+        assert page.url == original and page.inner_text('#date') in original
+        assert page.text_content('#read') == opening
         expect(page.locator('#verdict')).to_contain_text('1 of 301')
         deltas = [float(line.split()[-1]) for line in page.text_content('#omissions').splitlines()]
         assert [line.split()[2] for line in page.text_content('#omissions').splitlines()] == [str(n) for n in range(10)]
@@ -68,6 +79,12 @@ try:
             other = [i for i,d in enumerate(gaps) if abs(d)>=0.05 and abs(gaps[chosen])>=0.05 and gaps[chosen]*d<0]
             marked = [i for i,row in enumerate(rows) if row['closest_counterexample']=='1']
             assert marked == ([min(other,key=lambda i:abs(i-chosen))] if other else [])
+            local = [i for i in range(len(rows)) if 0 < abs(i-chosen) <= 5]
+            counts = [sum(gaps[i] >= .05 for i in local), sum(gaps[i] <= -.05 for i in local)]
+            report = page.inner_text('#nearCounts')
+            assert f'Of {len(local)} other starts' in report
+            assert f'leads on {counts[0]},' in report
+            assert f'on {counts[1]}, and {len(local)-sum(counts)} have no qualifying lead' in report
             first = next((i for i in range(chosen + 1, len(rows)) if gaps[chosen] * gaps[i] < 0), None)
             assert [i for i, row in enumerate(rows) if row['marker'] == 'first_reversal'] == ([] if first is None else [first])
 
